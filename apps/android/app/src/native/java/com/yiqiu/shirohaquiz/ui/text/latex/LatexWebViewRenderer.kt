@@ -5,6 +5,9 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * JLaTeXMath-based LaTeX renderer (synchronous, no WebView).
@@ -113,25 +116,29 @@ class LatexWebViewRenderer(private val activity: Activity) {
 
     /**
      * Process the serial render queue.
-     * Only one render in flight at a time.
+     * Only one render in flight at a time. JLaTeXMath render runs on Dispatchers.Default
+     * to avoid blocking the UI thread; result is delivered back on the main thread.
      */
     private fun processQueue() {
         if (destroyed || isProcessing || renderQueue.isEmpty()) return
         val peekRequest = renderQueue.peekFirst() ?: return
         isProcessing = true
 
-        // Render synchronously using JLaTeXMath
-        val bmp = JLatexMathRenderer.render(peekRequest.latex, peekRequest.heightPx, peekRequest.color)
+        CoroutineScope(Dispatchers.Default).launch {
+            val bmp = JLatexMathRenderer.render(peekRequest.latex, peekRequest.heightPx, peekRequest.color)
 
-        isProcessing = false
-        val pollRequest = renderQueue.pollFirst() ?: return
-        if (bmp != null && bmp.width > 0 && bmp.height > 0) {
-            lruCache.put("$pollRequest.latex|${pollRequest.heightPx}|${pollRequest.color}", bmp)
-            handler.post { pollRequest.onResult(bmp, null) }
-        } else {
-            handler.post { pollRequest.onResult(null, "JLATEX_FAILED") }
+            handler.post {
+                isProcessing = false
+                val pollRequest = renderQueue.pollFirst() ?: return@post
+                if (bmp != null && bmp.width > 0 && bmp.height > 0) {
+                    lruCache.put("$pollRequest.latex|${pollRequest.heightPx}|${pollRequest.color}", bmp)
+                    pollRequest.onResult(bmp, null)
+                } else {
+                    pollRequest.onResult(null, "JLATEX_FAILED")
+                }
+                processQueue()
+            }
         }
-        processQueue()
     }
 
     /**

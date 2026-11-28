@@ -9,7 +9,7 @@ import ru.noties.jlatexmath.JLatexMathDrawable
 
 object JLatexMathRenderer {
     private const val TAG = "JLatexMath"
-    private val cache = LruCache<String, Bitmap>(60)
+    private val cache = LruCache<String, Bitmap>(256)
 
     // \ce{} normalization: convert mhchem syntax to \mathrm with subscripts
     private val CE = Regex("""\\ce\{([^}]*)\}""")
