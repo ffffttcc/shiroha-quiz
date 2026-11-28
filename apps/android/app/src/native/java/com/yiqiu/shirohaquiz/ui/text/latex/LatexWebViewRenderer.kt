@@ -7,7 +7,6 @@ import android.util.LruCache
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Semaphore
 import kotlinx.coroutines.launch
 
 /**
@@ -34,9 +33,8 @@ class LatexWebViewRenderer(private val activity: Activity) {
     private var warmUpCallback: ((Boolean) -> Unit)? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val renderQueue = java.util.ArrayDeque<RenderRequest>()
-    private var isProcessing = false
     private val sequenceCounter = AtomicInteger(0)
-    private val renderSemaphore = Semaphore(2)
+    private val activeRenders = AtomicInteger(0)
     private val lruCache = object : LruCache<String, Bitmap>(60) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
@@ -120,19 +118,20 @@ class LatexWebViewRenderer(private val activity: Activity) {
      * Process the render queue.
      * JLaTeXMath render runs on Dispatchers.Default to avoid blocking the UI thread;
      * result is delivered back on the main thread. Concurrency is capped at 2 via
-     * Semaphore so switching pages (many formulas at once) doesn't spike CPU.
+     * an atomic counter so switching pages (many formulas at once) doesn't spike CPU.
      */
     private fun processQueue() {
         if (destroyed || renderQueue.isEmpty()) return
 
-        // Concurrency cap: at most 2 concurrent renders. tryAcquire returns false when full.
-        while (renderQueue.isNotEmpty() && renderSemaphore.tryAcquire()) {
+        // Concurrency cap: at most 2 concurrent renders.
+        while (renderQueue.isNotEmpty() && activeRenders.get() < 2) {
             val request = renderQueue.pollFirst() ?: return
+            activeRenders.incrementAndGet()
             CoroutineScope(Dispatchers.Default).launch {
                 val bmp = JLatexMathRenderer.render(request.latex, request.heightPx, request.color)
 
                 handler.post {
-                    renderSemaphore.release()
+                    activeRenders.decrementAndGet()
                     if (bmp != null && bmp.width > 0 && bmp.height > 0) {
                         lruCache.put("$request.latex|${request.heightPx}|${request.color}", bmp)
                         request.onResult(bmp, null)
