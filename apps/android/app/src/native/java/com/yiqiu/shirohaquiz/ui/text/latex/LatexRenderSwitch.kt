@@ -9,10 +9,13 @@ import androidx.compose.ui.unit.sp
 import com.yiqiu.shirohaquiz.ui.components.LatexText
 import com.yiqiu.shirohaquiz.ui.text.LatexDisplayFormatter
 
-/** 全局公式渲染开关：默认开启，JLaTeXMath 同步渲染。 */
+/** 全局公式渲染开关：默认开启，JLaTeXMath 同步渲染。持久化于 QuizRepository.latexRenderEnabled。 */
 object LatexRenderSwitch {
-    @Volatile
-    var enabled: Boolean = true
+    var enabled: Boolean
+        get() = com.yiqiu.shirohaquiz.state.QuizRepository.latexRenderEnabled
+        set(value) {
+            // 仅内存层面，持久化由设置页通过 QuizRepository.setLatexRenderEnabled 完成
+        }
 }
 
 /** 由 App 根提供渲染器实例；为 null 时自动回退纯文本。 */

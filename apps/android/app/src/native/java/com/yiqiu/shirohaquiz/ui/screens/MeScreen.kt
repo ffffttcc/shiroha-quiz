@@ -694,6 +694,13 @@ fun AppearancePreferenceScreen(
                 checked = QuizRepository.phoneInkAnnotationsEnabled,
                 onCheckedChange = { enabled -> QuizRepository.setPhoneInkAnnotationsEnabled(context, enabled) }
             )
+            Spacer(Modifier.height(12.dp))
+            PreferenceSwitchRow(
+                title = "LaTeX 公式渲染",
+                desc = "关闭后公式将以纯文本显示（如 $\\mathrm{H}_{1}$ 显示为 H₁）。",
+                checked = QuizRepository.latexRenderEnabled,
+                onCheckedChange = { enabled -> QuizRepository.setLatexRenderEnabled(context, enabled) }
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "图标切换可能因桌面缓存延迟生效。",

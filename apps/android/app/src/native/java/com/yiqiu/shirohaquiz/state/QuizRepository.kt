@@ -259,6 +259,7 @@ object QuizRepository {
     private const val KEY_SHIROHA_MODE_ENABLED = "shiroha_mode_enabled"
     private const val KEY_TABLET_SIDE_NAVIGATION_ENABLED = "tablet_side_navigation_enabled"
     private const val KEY_PHONE_INK_ANNOTATIONS_ENABLED = "phone_ink_annotations_enabled"
+    private const val KEY_LATEX_RENDER_ENABLED = "latex_render_enabled"
     private const val KEY_QUESTION_ID_INTEGRITY_MIGRATION_VERSION = "question_id_integrity_migration_version"
     private const val QUESTION_ID_INTEGRITY_MIGRATION_VERSION = 1
     private const val KEY_QUESTION_FONT_SIZE_MODE = "question_font_size_mode"
@@ -406,6 +407,8 @@ object QuizRepository {
     var tabletSideNavigationEnabled by mutableStateOf(false)
         private set
     var phoneInkAnnotationsEnabled by mutableStateOf(false)
+        private set
+    var latexRenderEnabled by mutableStateOf(true)
         private set
     var questionFontSizeMode by mutableStateOf("standard")
         private set
@@ -792,6 +795,7 @@ object QuizRepository {
         shirohaModeEnabled = prefs.getBoolean(KEY_SHIROHA_MODE_ENABLED, false)
         tabletSideNavigationEnabled = prefs.getBoolean(KEY_TABLET_SIDE_NAVIGATION_ENABLED, false)
         phoneInkAnnotationsEnabled = prefs.getBoolean(KEY_PHONE_INK_ANNOTATIONS_ENABLED, false)
+        latexRenderEnabled = prefs.getBoolean(KEY_LATEX_RENDER_ENABLED, true)
         questionFontSizeMode = normalizeReadingSizeMode(prefs.getString(KEY_QUESTION_FONT_SIZE_MODE, "standard"))
         optionFontSizeMode = normalizeReadingSizeMode(prefs.getString(KEY_OPTION_FONT_SIZE_MODE, "standard"))
         compactOptionsEnabled = prefs.getBoolean(KEY_COMPACT_OPTIONS_ENABLED, false)
@@ -2423,6 +2427,12 @@ object QuizRepository {
     fun setPhoneInkAnnotationsEnabled(context: Context, enabled: Boolean) {
         appContext = context.applicationContext
         phoneInkAnnotationsEnabled = enabled
+        persist()
+    }
+
+    fun setLatexRenderEnabled(context: Context, enabled: Boolean) {
+        appContext = context.applicationContext
+        latexRenderEnabled = enabled
         persist()
     }
 
@@ -6659,6 +6669,7 @@ object QuizRepository {
             .putBoolean(KEY_SHIROHA_MODE_ENABLED, shirohaModeEnabled)
             .putBoolean(KEY_TABLET_SIDE_NAVIGATION_ENABLED, tabletSideNavigationEnabled)
             .putBoolean(KEY_PHONE_INK_ANNOTATIONS_ENABLED, phoneInkAnnotationsEnabled)
+            .putBoolean(KEY_LATEX_RENDER_ENABLED, latexRenderEnabled)
             .putString(KEY_QUESTION_FONT_SIZE_MODE, questionFontSizeMode)
             .putString(KEY_OPTION_FONT_SIZE_MODE, optionFontSizeMode)
             .putBoolean(KEY_COMPACT_OPTIONS_ENABLED, compactOptionsEnabled)
