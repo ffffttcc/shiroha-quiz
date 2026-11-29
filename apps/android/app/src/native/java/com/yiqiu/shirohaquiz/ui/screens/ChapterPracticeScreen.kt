@@ -174,8 +174,10 @@ fun ChapterPracticeScreen(
             )
             // 若有已保存的练习会话，在「继续」按钮旁提示
             QuizRepository.hasSavedPracticeSession().let { hasSaved ->
+                // 显示上次保存的题目数量，便于用户确认是否继续
+                val savedSummary = QuizRepository.savedPracticeSessionSummary()
                 Text(
-                    text = if (hasSaved) "上次保存了练习进度" else "",
+                    text = if (hasSaved && savedSummary != null) "上次进度 ${savedSummary.second} 题" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -477,7 +479,7 @@ fun ChapterPracticeEntryCard(
 
 /**
  * 点一行 = 选中该章，不直接开练。开始练习由顶部操作栏的按钮触发。
- * @param resumeLast 为 true 时仅在用户明确选择「继续上次」起点时才恢复旧会话；
+ * @param resumeLast 为 true 时仅在用户明确选择「继续上次」且题量未变时才恢复旧会话；
  *                   为 false 时始终按所选范围新开练习，避免用户在选「全部 33 题」后误进上次 19 题的旧会话。
  */
 private fun beginChapterPractice(
@@ -493,10 +495,13 @@ private fun beginChapterPractice(
     }
     // setActiveBank 同时写入当前题库与练习范围（BANK scope），一次到位。
     QuizRepository.setActiveBank(context, bank.id)
-    // 仅在用户明确选择「继续上次」时才恢复旧会话，避免无条件覆盖用户当前的起点选择。
-    if (resumeLast && QuizRepository.hasSavedPracticeSession() &&
-        QuizRepository.resumeSavedPracticeSession()
-    ) {
+    // 仅在用户明确选择「继续上次」且题量与上次一致时才恢复旧会话。
+    // 若题量改变（例如从 19 题改为 33 题），始终按新题量开新会话，避免用户看到旧进度。
+    val pool = QuizRepository.activePracticePoolQuestions()
+    val questionCount = pool.size
+    val canResume = resumeLast && QuizRepository.hasSavedPracticeSession() &&
+        QuizRepository.savedPracticeSessionSummary()?.second == questionCount
+    if (canResume && QuizRepository.resumeSavedPracticeSession()) {
         onStarted()
         return
     }
