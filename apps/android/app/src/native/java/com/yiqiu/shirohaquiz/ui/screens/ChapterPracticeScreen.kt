@@ -183,7 +183,7 @@ fun ChapterPracticeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.offset(x = 8f, y = -12f)
+                    modifier = Modifier.offset(x = 8.dp, y = (-12).dp)
                 )
             }
             // 选中的章的上一章
@@ -506,7 +506,6 @@ private fun beginChapterPractice(
         onStarted()
         return
     }
-    val pool = QuizRepository.activePracticePoolQuestions()
     if (pool.isEmpty()) {
         onBlocked("「${bank.name}」里还没有题目。")
         return
