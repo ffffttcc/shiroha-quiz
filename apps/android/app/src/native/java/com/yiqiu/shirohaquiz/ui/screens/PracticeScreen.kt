@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import kotlinx.coroutines.animation.animateTo
+import kotlinx.coroutines.animation.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
@@ -3121,6 +3123,8 @@ private fun Modifier.questionSwipeNavigation(
 ): Modifier {
     val thresholdPx = with(LocalDensity.current) { 62.dp.toPx() }
     val maxOffsetPx = with(LocalDensity.current) { 34.dp.toPx() }
+    private val SWIPE_DAMPING = 0.78f
+    private val SWIPE_STIFFNESS = Spring.StiffnessMediumLow
     val swipeOffset = remember { mutableFloatStateOf(0f) }
     val swipeScope = rememberCoroutineScope()
     var dragAmount by remember { mutableStateOf(0f) }
@@ -3153,12 +3157,24 @@ private fun Modifier.questionSwipeNavigation(
                 swipeOffset.value = 0f
             },
             onDragStopped = {
-                when {
-                    dragAmount <= -thresholdPx -> onSwipeLeft()
-                    dragAmount >= thresholdPx -> onSwipeRight()
+                val targetOffset = when {
+                    dragAmount <= -thresholdPx -> {
+                        onSwipeLeft()
+                        -maxOffsetPx
+                    }
+                    dragAmount >= thresholdPx -> {
+                        onSwipeRight()
+                        maxOffsetPx
+                    }
+                    else -> 0f
                 }
                 dragAmount = 0f
-                resetSwipeOffset()
+                swipeScope.launch {
+                    swipeOffset.value = swipeOffset.value.animateTo(
+                        targetValue = targetOffset,
+                        animationSpec = spring(dampingRatio = SWIPE_DAMPING, stiffness = SWIPE_STIFFNESS)
+                    )
+                }
             }
         )
 }
