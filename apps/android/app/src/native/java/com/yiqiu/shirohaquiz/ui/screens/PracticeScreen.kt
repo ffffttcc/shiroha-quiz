@@ -3150,7 +3150,7 @@ private fun Modifier.questionSwipeNavigation(
             orientation = Orientation.Horizontal,
             onDragStarted = {
                 dragAmount = 0f
-                swipeScope.launch { swipeOffset.stop() }
+                swipeOffset.value = 0f
             },
             onDragStopped = {
                 when {
