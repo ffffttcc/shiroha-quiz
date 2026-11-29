@@ -64,6 +64,8 @@ fun ChapterPracticeScreen(
     var expandedGroups by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var expandedBooks by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var notice by remember { mutableStateOf<String?>(null) }
+    // 用户是否明确选择「继续上次」作为本次练习的起点
+    var resumeBySaved by rememberSaveable { mutableStateOf(false) }
 
     val allBanks = QuizRepository.banks
     val scopeSummary = QuizRepository.currentPracticeScopeSummary()
@@ -107,11 +109,14 @@ fun ChapterPracticeScreen(
     fun startBank(bank: QuizBank?) {
         if (bank == null) return
         notice = null
+        // 只要点击了「继续」按钮，就默认恢复上次会话（ resumeLast = true ）
+        // 若后续需要改为「用户显式勾选」可再接 checkbox 或点击标记逻辑
         beginChapterPractice(
             context = context,
             bank = bank,
             onStarted = onStarted,
-            onBlocked = { message -> notice = message }
+            onBlocked = { message -> notice = message },
+            resumeLast = true
         )
     }
 
@@ -167,6 +172,17 @@ fun ChapterPracticeScreen(
                 modifier = Modifier.weight(1f).height(44.dp),
                 onClick = { startBank(QuizRepository.activeBank()) }
             )
+            // 若有已保存的练习会话，在「继续」按钮旁提示
+            QuizRepository.hasSavedPracticeSession().let { hasSaved ->
+                Text(
+                    text = if (hasSaved) "上次保存了练习进度" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.offset(x = 8f, y = -12f)
+                )
+            }
             // 选中的章的上一章
             ActionPillButton(
                 icon = Icons.Rounded.ChevronLeft,
@@ -461,12 +477,15 @@ fun ChapterPracticeEntryCard(
 
 /**
  * 点一行 = 选中该章，不直接开练。开始练习由顶部操作栏的按钮触发。
+ * @param resumeLast 为 true 时仅在用户明确选择「继续上次」起点时才恢复旧会话；
+ *                   为 false 时始终按所选范围新开练习，避免用户在选「全部 33 题」后误进上次 19 题的旧会话。
  */
 private fun beginChapterPractice(
     context: Context,
     bank: QuizBank,
     onStarted: () -> Unit,
-    onBlocked: (String) -> Unit
+    onBlocked: (String) -> Unit,
+    resumeLast: Boolean = false
 ) {
     if (QuizRepository.banks.none { it.id == bank.id }) {
         onBlocked("「${bank.name}」暂时不可用，请返回题库管理刷新后再试。")
@@ -474,8 +493,8 @@ private fun beginChapterPractice(
     }
     // setActiveBank 同时写入当前题库与练习范围（BANK scope），一次到位。
     QuizRepository.setActiveBank(context, bank.id)
-    // 这一章上次没做完：直接接着上次的题和题号，别重新洗牌把做过的题冲掉。
-    if (QuizRepository.hasSavedPracticeSession() &&
+    // 仅在用户明确选择「继续上次」时才恢复旧会话，避免无条件覆盖用户当前的起点选择。
+    if (resumeLast && QuizRepository.hasSavedPracticeSession() &&
         QuizRepository.resumeSavedPracticeSession()
     ) {
         onStarted()
