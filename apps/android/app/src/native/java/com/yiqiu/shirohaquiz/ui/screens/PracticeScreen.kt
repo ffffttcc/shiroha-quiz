@@ -3120,17 +3120,17 @@ private fun Modifier.questionSwipeNavigation(
 ): Modifier {
     val thresholdPx = with(LocalDensity.current) { 62.dp.toPx() }
     val maxOffsetPx = with(LocalDensity.current) { 34.dp.toPx() }
-    val swipeOffset = remember { Animatable(0f) }
+    val swipeOffset = remember { mutableFloatStateOf(0f) }
     val swipeScope = rememberCoroutineScope()
     var dragAmount by remember { mutableStateOf(0f) }
     val dragState = rememberDraggableState { dragDelta ->
         dragAmount += dragDelta
         val visualOffset = (dragAmount * 0.42f).coerceIn(-maxOffsetPx, maxOffsetPx)
-        swipeOffset.updateState(visualOffset)
+        swipeOffset.value = visualOffset
     }
 
     fun resetSwipeOffset() {
-        swipeScope.launch { swipeOffset.animateTo(0f, animationSpec = tween(durationMillis = 140)) }
+        swipeOffset.value = 0f
     }
 
     val offsetFraction = if (maxOffsetPx > 0f) {
