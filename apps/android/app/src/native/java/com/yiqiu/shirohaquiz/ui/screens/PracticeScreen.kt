@@ -3126,7 +3126,7 @@ private fun Modifier.questionSwipeNavigation(
     val dragState = rememberDraggableState { dragDelta ->
         dragAmount += dragDelta
         val visualOffset = (dragAmount * 0.42f).coerceIn(-maxOffsetPx, maxOffsetPx)
-        swipeScope.launch { swipeOffset.snapTo(visualOffset) }
+        swipeOffset.updateState(visualOffset)
     }
 
     fun resetSwipeOffset() {
