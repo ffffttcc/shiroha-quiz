@@ -860,11 +860,12 @@ object QuizRepository {
     }
 
     fun importBank(
-        context: Context,
-        name: String,
-        questions: List<Question>,
-        groupName: String = DEFAULT_BANK_GROUP_NAME
-    ) {
+    context: Context,
+    name: String,
+    questions: List<Question>,
+    groupName: String = DEFAULT_BANK_GROUP_NAME,
+    bookName: String = ""
+) {
         appContext = context.applicationContext
         val cleanGroupName = normalizeBankGroupName(groupName)
         val cleanName = uniqueBankNameInGroup(name.trim().ifBlank { "导入题库" }, cleanGroupName)
@@ -873,6 +874,7 @@ object QuizRepository {
             QuizBank(
                 id = "bank_${System.currentTimeMillis()}",
                 name = cleanName,
+                bookName = bookName,
                 questions = questions.map { question ->
                     normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
                 },
@@ -8034,7 +8036,8 @@ fun importBanksBatch(
                 context,
                 request.name,
                 request.questions,
-                request.groupName
+                request.groupName,
+                request.bookName
             )
             imported++
         } catch (e: Exception) {
