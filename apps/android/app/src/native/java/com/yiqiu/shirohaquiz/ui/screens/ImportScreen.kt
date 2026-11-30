@@ -11,7 +11,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -179,10 +178,6 @@ fun ImportScreen(
     }
     var isStatusWarn by rememberSaveable { mutableStateOf(false) }
     var useDualImport by rememberSaveable { mutableStateOf(false) }
-    // 批量导入状态
-    var isBatchImport by rememberSaveable { mutableStateOf(false) }
-    var batchSelectedUris by rememberSaveable { mutableStateOf<List<Uri>>(emptyList()) }
-    var batchImportResult by rememberSaveable { mutableStateOf<String?>(null) } // "导入 N 个，跳过 M 个"
     var isImportBusy by rememberSaveable { mutableStateOf(false) }
     var busyText by rememberSaveable { mutableStateOf("") }
     var rawTextEditorExpanded by rememberSaveable { mutableStateOf(true) }
@@ -250,61 +245,6 @@ fun ImportScreen(
         aiBatchState = null
         aiStopRequested = false
         if (clearImages) { importedImages = emptyList(); importedImageAssignments = emptyMap(); ocrImportActive = false }
-    }
-
-    // 批量导入处理
-    private fun performBatchImport() {
-        isBatchImport = true
-        batchImportResult = null
-        val selectedUris = batchSelectedUris.value
-        if (selectedUris.isEmpty()) {
-            batchImportResult = "未选择文件"
-            isBatchImport = false
-            return
-        }
-        val imported = mutableListOf<String>()
-        val skipped = mutableListOf<String>()
-        importScope.launch(Dispatchers.IO) {
-            for (uri in selectedUris) {
-                try {
-                    val fileSizeOk = checkImportFileSize(context, uri, null)
-                    if (fileSizeOk.isNotBlank()) {
-                        skipped.add(fileSizeOk)
-                        continue
-                    }
-                    val selectedFileName = queryFileName(context, uri)
-                    val textResult = withContext(Dispatchers.IO) {
-                        readImportedContent(context, uri, selectedFileName)
-                    }
-                    if (textResult is Result.Failure) {
-                        skipped.add("${selectedFileName}: ${textResult.exceptionOrNull()?.message ?: "读取失败"}")
-                        continue
-                    }
-                    val content = textResult.getOrNull(Result.Success)?.content
-                    if (content?.isNotBlank() != true) {
-                        skipped.add("${selectedFileName}: 无文本内容")
-                        continue
-                    }
-                    val banks = parseStandaloneJsonBanks(content!!
-                    // 检查重名：同组同名跳过
-                    val newBanks = banks.filter { bank ->
-                        !QuizRepository.banks.any {
-                            normalizeBankGroupName(it.groupName) == normalizeBankGroupName(bank.groupName) &&
-                                it.name == bank.name
-                        }
-                    }
-                    for (bank in newBanks) {
-                        importBank(context, bank.name, bank.questions, bank.groupName)
-                        imported.add("${bank.name} (${bank.groupName})")
-                    }
-                } catch (e: Exception) {
-                    skipped.add("${selectedFileName}: ${e.message ?: "未知错误"}")
-                }
-            }
-            // 更新结果
-            batchImportResult = "导入 ${imported.size} 个，跳过 ${skipped.size} 个"
-            isBatchImport = false
-        }
     }
 
     LaunchedEffect(ocrImportDraft?.id) {
@@ -1110,18 +1050,6 @@ fun ImportScreen(
                             }
                         }
                     }
-                )
-                // 批量导入按钮
-                ActionPillButton(
-                    icon = Icons.Rounded.CloudDownload,
-                    text = "批量导入",
-                    primary = false,
-                    enabled = !isImportBusy && isBatchImport.ifEmpty { false },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    fillWidthContent = true,
-                    onClick = { performBatchImport() }
                 )
                 ActionPillButton(
                     icon = Icons.Rounded.DocumentScanner,
