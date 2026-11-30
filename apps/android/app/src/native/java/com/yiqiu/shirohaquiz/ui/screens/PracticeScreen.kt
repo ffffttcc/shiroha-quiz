@@ -101,9 +101,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yiqiu.shirohaquiz.R
-
-private val SWIPE_DAMPING = 0.8f
-private val SWIPE_STIFFNESS = Spring.StiffnessMediumLow
 import com.yiqiu.shirohaquiz.ai.AiSingleQuestionConversationMessage
 import com.yiqiu.shirohaquiz.ai.AiSingleQuestionAnalysis
 import com.yiqiu.shirohaquiz.ai.ShirohaAiClient
@@ -3125,6 +3122,10 @@ private fun Modifier.questionSwipeNavigation(
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit
 ): Modifier {
+    // Change: Spring constants for swipe paging animation
+    private val SWIPE_DAMPING = 0.8f
+    private val SWIPE_STIFFNESS = Spring.StiffnessMediumLow
+
     val thresholdPx = with(LocalDensity.current) { 62.dp.toPx() }
     val maxOffsetPx = with(LocalDensity.current) { 34.dp.toPx() }
     val swipeOffset = remember { mutableFloatStateOf(0f) }
