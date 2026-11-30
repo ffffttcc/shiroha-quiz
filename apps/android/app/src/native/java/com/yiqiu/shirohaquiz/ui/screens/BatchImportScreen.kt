@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.yiqiu.shirohaquiz.state.QuizBank
 import com.yiqiu.shirohaquiz.state.QuizRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +39,7 @@ import kotlinx.coroutines.withContext
 /** 单个待导入库的可编辑副本。 */
 private data class EditingBank(
     val index: Int,
-    val bank: QuizRepository.QuizBank,
+    val bank: QuizBank,
     val groupName: String,
     val bookName: String,
     val name: String
