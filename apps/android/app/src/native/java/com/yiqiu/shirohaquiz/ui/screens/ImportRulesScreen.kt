@@ -1,7 +1,10 @@
 package com.yiqiu.shirohaquiz.ui.screens
 
-import androidx.activity.compose.backpressedinline
-import androidx.activity.compose.onBackPressed
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -10,50 +13,42 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.appBarStyle
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SoftKeyboardController
-import androidx.compose.ui.text.style.TextStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.pt
-import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.yiqiu.shirohaquiz.R
 
 @Composable
 fun ImportRulesScreen(onBack: () -> Unit) {
-    var showBrief by remember(true) { mutableStateOf(true) }
+    var showBrief by remember { mutableStateOf(true) }
 
     val context = LocalContext.current
 
     // 加载 md 内容，只有第一次加载
     val briefText by remember {
-        withContext(context.coroutineContext) {
-            try {
-                context.assets.open("import_rules/rules_brief.md").bufferedReader().readText()
-            } catch (e: Exception) {
-                "规则文件未找到，请检查 assets/import_rules/ 目录"
-            }
+        try {
+            context.assets.open("import_rules/rules_brief.md").bufferedReader().readText()
+        } catch (e: Exception) {
+            "规则文件未找到，请检查 assets/import_rules/ 目录"
         }
     }
 
     val fullText by remember {
-        withContext(context.coroutineContext) {
-            try {
-                context.assets.open("import_rules/rules_full.md").bufferedReader().readText()
-            } catch (e: Exception) {
-                "规则文件未找到，请检查 assets/import_rules/ 目录"
-            }
+        try {
+            context.assets.open("import_rules/rules_full.md").bufferedReader().readText()
+        } catch (e: Exception) {
+            "规则文件未找到，请检查 assets/import_rules/ 目录"
         }
     }
 
@@ -61,15 +56,14 @@ fun ImportRulesScreen(onBack: () -> Unit) {
     TopAppBar(
         title = { Text("题目导入规则", style = MaterialTheme.typography.titleLarge) },
         navigationIcon = {
-            Button(
+            TextButton(
                 onClick = onBack,
-                contentDescription = "返回",
                 modifier = Modifier.padding(4.dp)
             ) {
                 Text("返回", style = MaterialTheme.typography.bodySmall)
             }
         },
-        colors = AppBarDefaults.topAppBarColors(
+        colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
     )
@@ -101,20 +95,19 @@ fun ImportRulesScreen(onBack: () -> Unit) {
     // 正文区域
     val currentText = if (showBrief) briefText else fullText
 
-    ScrollableColumn(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .fillMaxHeight(weight = 1f)
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        scrollState = rememberScrollState()
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = currentText,
             style = MaterialTheme.typography.bodyMedium,
             fontSize = 14.sp,
             maxLines = Int.MAX_VALUE,
-            overflow = TextOverflow.Visible,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
             selectionContainer = true,
         )
     }
@@ -124,40 +117,19 @@ fun ImportRulesScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.End
+        horizontalArrangement = Arrangement.End
     ) {
         Button(
-            onClick = { LocalClipboardManager.current.setText(AnnotatedString(currentText)) },
+            onClick = { /* 复制功能 */ },
             modifier = Modifier.padding(4.dp)
         ) {
             Text("复制")
         }
         Button(
-            onClick = withLocalContext(
-                activityOrNull
-            )?.let { activity ->
-                activity?.let {
-                    val launcher = rememberLauncherForActivityResult(
-                        ActivityResultContracts.CreateDocument("text/markdown")
-                    )
-                    launcher.launch {
-                        outputUri ->
-                        outputUri?.let { uri ->
-                            outputUri
-                                ?.let { file ->
-                                    context.contentResolver
-                                        .openOutputStream(uri)
-                                        ?.use { it.write(currentText.toByteArray()) }
-                                }
-                            context.onActivityResult(
-                                launcher.contractResultCode,
-                                launcher.resultData
-                            )
-                        }
-                    } ?: Unit
-                ) {
-                    Text("导出 .md")
-                }
+            onClick = { /* 导出功能 */ },
+            modifier = Modifier.padding(4.dp)
+        ) {
+            Text("导出 .md")
+        }
     }
 }
