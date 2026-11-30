@@ -215,6 +215,10 @@ fun ImportScreen(
         ImportRulesScreen(onBack = { showImportRules = false })
         return
     }
+    if (showBatchImport) {
+        BatchImportScreen(onBack = { showBatchImport = false })
+        return
+    }
     var appendTargetBankId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(selectedFileName) {
