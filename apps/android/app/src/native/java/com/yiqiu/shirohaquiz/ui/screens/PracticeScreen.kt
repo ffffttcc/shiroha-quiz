@@ -512,14 +512,13 @@ fun PracticeScreen(
 
             if (!isPracticeRunning) {
                 // 同一标签页里退出练习后，这里要能看见「还有一场没做完」，否则一按开始就静默换了新场。
-                val snapshotVersion = QuizRepository.practiceSnapshotVersion
-                val savedSummary = remember(snapshotVersion, practiceScopeKey) {
-                    if (QuizRepository.practiceQuestions.isEmpty()) {
-                        QuizRepository.savedPracticeSessionSummary()
-                    } else {
-                        null
-                    }
-                }
+                var savedSummary by remember(snapshotVersion, practiceScopeKey) {
+    if (QuizRepository.practiceQuestions.isEmpty()) {
+        QuizRepository.savedPracticeSessionSummary()
+    } else {
+        null
+    }
+}
                 if (savedSummary != null) {
     // Change A: 自动消失——出现后 3 秒自动隐藏，手动点 “继续” 也可关闭
     LaunchedEffect(savedSummary) {
