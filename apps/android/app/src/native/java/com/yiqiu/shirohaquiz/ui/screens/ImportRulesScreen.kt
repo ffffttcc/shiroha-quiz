@@ -6,13 +6,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,7 +37,6 @@ fun ImportRulesScreen(onBack: () -> Unit) {
 
     val context = LocalContext.current
 
-    // 加载 md 内容，只有第一次加载
     val briefText by remember {
         try {
             context.assets.open("import_rules/rules_brief.md").bufferedReader().readText()
@@ -52,7 +53,6 @@ fun ImportRulesScreen(onBack: () -> Unit) {
         }
     }
 
-    // 顶部栏
     TopAppBar(
         title = { Text("题目导入规则", style = MaterialTheme.typography.titleLarge) },
         navigationIcon = {
@@ -68,7 +68,6 @@ fun ImportRulesScreen(onBack: () -> Unit) {
         ),
     )
 
-    // 切换按钮行
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -92,7 +91,6 @@ fun ImportRulesScreen(onBack: () -> Unit) {
         }
     }
 
-    // 正文区域
     val currentText = if (showBrief) briefText else fullText
 
     Column(
@@ -112,7 +110,6 @@ fun ImportRulesScreen(onBack: () -> Unit) {
         )
     }
 
-    // 底部按钮
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -120,13 +117,13 @@ fun ImportRulesScreen(onBack: () -> Unit) {
         horizontalArrangement = Arrangement.End
     ) {
         Button(
-            onClick = { /* 复制功能 */ },
+            onClick = { },
             modifier = Modifier.padding(4.dp)
         ) {
             Text("复制")
         }
         Button(
-            onClick = { /* 导出功能 */ },
+            onClick = { },
             modifier = Modifier.padding(4.dp)
         ) {
             Text("导出 .md")
