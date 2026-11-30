@@ -36,6 +36,18 @@ fun LatexText(
 ) {
     val segments = remember(text) { splitLatex(text) }
     
+    // 单段纯文本则直接返回，让文字自然换行（不再 Row 包裹，避免被挤成一行）
+    if (segments.size == 1 && segments[0] is Segment.Plain) {
+        Text(
+            text = segments[0].text,
+            fontSize = 14.sp,
+            color = Color(0xFF1A1A2E),
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Visible
+        )
+        return
+    }
+    
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         segments.forEachIndexed { idx, seg ->
             when (seg) {
