@@ -2,6 +2,7 @@ package com.yiqiu.shirohaquiz.ui.screens
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -19,17 +20,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
@@ -111,6 +113,8 @@ fun BatchImportScreen(
     // Result summary
     var importSummary by remember { mutableStateOf<QuizRepository.BankImportSummary?>(null) }
     var showResultDialog by remember { mutableStateOf(false) }
+    // Exit confirmation dialog
+    var showExitDialog by remember { mutableStateOf(false) }
 
     // Available subjects (groupNames) from existing banks + manual entry
     val existingGroupNames = remember(QuizRepository.banks) {
@@ -197,10 +201,10 @@ fun BatchImportScreen(
         isStatusWarn = false
         importScope.launch {
             val requests = importRows.map { row ->
-                val matchingBank = parsedBanks.firstOrNull { 
-                    it.name == row.sourceName && 
-                    it.groupName.ifBlank { DEFAULT_BANK_GROUP_NAME } == row.sourceGroupName && 
-                    it.bookName == row.sourceBookName 
+                val matchingBank = parsedBanks.firstOrNull {
+                    it.name == row.sourceName &&
+                    it.groupName.ifBlank { DEFAULT_BANK_GROUP_NAME } == row.sourceGroupName &&
+                    it.bookName == row.sourceBookName
                 }
                 QuizRepository.BankImportRequest(
                     groupName = row.targetGroupName.trim().ifBlank { DEFAULT_BANK_GROUP_NAME },
@@ -218,24 +222,28 @@ fun BatchImportScreen(
         }
     }
 
-    // Back handler
-    androidx.activity.compose.BackHandler(enabled = !isImportBusy && !showResultDialog) {
+    // Back handler - show exit confirmation if there's unsaved work
+    BackHandler(enabled = !isImportBusy && !showResultDialog && !showExitDialog) {
         if (importRows.isNotEmpty() || parsedBanks.isNotEmpty()) {
-            // Show confirmation before leaving
-            AlertDialog(
-                onDismissRequest = {},
-                title = { Text("放弃当前导入？") },
-                text = { Text("已解析 ${parsedBanks.size} 个题库，确定要返回吗？") },
-                confirmButton = {
-                    TextButton(onClick = { onBack() }) { Text("确定放弃") }
-                },
-                dismissButton = {
-                    TextButton(onClick = {}) { Text("继续编辑") }
-                }
-            )
+            showExitDialog = true
         } else {
             onBack()
         }
+    }
+
+    // Exit confirmation dialog
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text("放弃当前导入？") },
+            text = { Text("已解析 ${parsedBanks.size} 个题库，确定要返回吗？") },
+            confirmButton = {
+                TextButton(onClick = { showExitDialog = false; onBack() }) { Text("确定放弃") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) { Text("继续编辑") }
+            }
+        )
     }
 
     Column(
@@ -366,7 +374,7 @@ fun BatchImportScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(48.dp),
                             fillWidthContent = true,
                             enabled = !isImportBusy,
-                            onClick = startImport
+                            onClick = { startImport() }
                         )
                     }
                 }
@@ -389,7 +397,7 @@ fun BatchImportScreen(
                         Column(modifier = Modifier.padding(ShirohaSpacing.Sm), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("成功导入：", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${summary.imported}", fontWeight = FontWeight.SemiBold, color = if (summary.imported > 0) ShirohaColors.SuccessGreen else MaterialTheme.colorScheme.onSurface)
+                                Text("${summary.imported}", fontWeight = FontWeight.SemiBold, color = if (summary.imported > 0) Color(0xFF4CAF50) else MaterialTheme.colorScheme.onSurface)
                             }
                             Row(horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("跳过（重名）：", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -397,7 +405,7 @@ fun BatchImportScreen(
                             }
                             Row(horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("失败：", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${summary.failed}", fontWeight = FontWeight.SemiBold, color = if (summary.failed > 0) ShirohaColors.ErrorRed else MaterialTheme.colorScheme.onSurface)
+                                Text("${summary.failed}", fontWeight = FontWeight.SemiBold, color = if (summary.failed > 0) Color(0xFFF44336) else MaterialTheme.colorScheme.onSurface)
                             }
                             if (summary.messages.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
@@ -506,7 +514,13 @@ private fun ImportRowItem(
                             Icon(
                                 imageVector = if (groupNameExpanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight,
                                 contentDescription = null,
-                                onClick = { groupNameExpanded = !groupNameExpanded }
+                                modifier = androidx.compose.ui.Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(Unit) {
+                                        androidx.compose.foundation.gestures.detectTapGestures(
+                                            onTap = { groupNameExpanded = !groupNameExpanded }
+                                        )
+                                    }
                             )
                         },
                         modifier = Modifier.fillMaxWidth()
