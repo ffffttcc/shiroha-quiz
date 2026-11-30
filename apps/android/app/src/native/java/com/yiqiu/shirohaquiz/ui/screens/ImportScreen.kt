@@ -1084,15 +1084,18 @@ fun ImportScreen(
                     fillWidthContent = true,
                     onClick = { showImportRules = true }
                 )
-            ActionPillButton(
+                ActionPillButton(
                     icon = Icons.Rounded.Info,
                     text = "批量导入",
                     primary = false,
                     enabled = !isImportBusy,
-                    modifier = Modifier.weight(1f).height(50.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
                     fillWidthContent = true,
                     onClick = { showBatchImport = true }
                 )
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
