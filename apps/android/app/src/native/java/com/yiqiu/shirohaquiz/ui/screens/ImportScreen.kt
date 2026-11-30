@@ -209,9 +209,21 @@ fun ImportScreen(
     var saveMode by rememberSaveable { mutableStateOf(ImportSaveMode.NEW_BANK.name) }
     var newBankGroupName by rememberSaveable { mutableStateOf(DEFAULT_BANK_GROUP_NAME) }
     var showImportRules by remember { mutableStateOf(false) }
+    var showBatchImport by remember { mutableStateOf(false) }
     var newBankName by rememberSaveable { mutableStateOf("导入题库") }
     if (showImportRules) {
         ImportRulesScreen(onBack = { showImportRules = false })
+        return
+    }
+    if (showBatchImport) {
+        BatchImportScreen(
+            onBack = { showBatchImport = false },
+            onImportComplete = { msg ->
+                statusText = msg
+                isStatusWarn = false
+                showBatchImport = false
+            }
+        )
         return
     }
     var appendTargetBankId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1072,12 +1084,23 @@ fun ImportScreen(
                     icon = Icons.Rounded.Info,
                     text = "题目导入规则",
                     primary = false,
-                    enabled = !isImportBusy,
+                    enabled = !isImportBusy && !showBatchImport,
                     modifier = Modifier
                         .weight(1f)
                         .height(50.dp),
                     fillWidthContent = true,
                     onClick = { showImportRules = true }
+                )
+                ActionPillButton(
+                    icon = Icons.Rounded.FolderOpen,
+                    text = "批量导入",
+                    primary = false,
+                    enabled = !isImportBusy && !showBatchImport,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    fillWidthContent = true,
+                    onClick = { showBatchImport = true }
                 )
             }
             Spacer(Modifier.height(10.dp))
