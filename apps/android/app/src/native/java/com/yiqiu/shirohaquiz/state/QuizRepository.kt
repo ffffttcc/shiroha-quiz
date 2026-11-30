@@ -868,12 +868,47 @@ object QuizRepository {
 ) {
         appContext = context.applicationContext
         val cleanGroupName = normalizeBankGroupName(groupName)
-        val cleanName = uniqueBankNameInGroup(name.trim().ifBlank { "导入题库" }, cleanGroupName)
+        val cleanName = name.trim().ifBlank { "导入题库" }
+        
+        // 防重守卫：同 groupName 且同 name 已存在时，追加合并，不再新建分片库
+        val existingBank = banks.firstOrNull {
+            normalizeBankGroupName(it.groupName) == cleanGroupName && it.name == cleanName
+        }
+        if (existingBank != null) {
+            // 合并去重：按题目 id 去重后追加
+            val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
+            val newQuestions = questions.map { question ->
+                normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
+            }
+            val existingIds = existingBank.questions.map { it.id }.toSet()
+            val uniqueNewQuestions = newQuestions.filter { it.id !in existingIds }
+            if (uniqueNewQuestions.isNotEmpty()) {
+                val appendedQuestions = sanitizeBank(
+                    existingBank.copy(questions = existingBank.questions + uniqueNewQuestions)
+                ).questions
+                val bankIndex = banks.indexOfFirst { it.id == existingBank.id }
+                if (bankIndex >= 0) {
+                    banks[bankIndex] = existingBank.copy(questions = appendedQuestions)
+                    markContentDirty(KEY_BANKS)
+                    markBankDirty(existingBank.id)
+                    persist()
+                }
+            }
+            activeBankId = existingBank.id
+            practiceScopeType = PRACTICE_SCOPE_BANK
+            practiceScopeValue = existingBank.id
+            resetPracticeState()
+            resetExam()
+            return
+        }
+        
+        // 无同名库：按原逻辑新建
+        val cleanNameFinal = uniqueBankNameInGroup(cleanName, cleanGroupName)
         val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
         val bank = sanitizeBank(
             QuizBank(
                 id = "bank_${System.currentTimeMillis()}",
-                name = cleanName,
+                name = cleanNameFinal,
                 bookName = bookName,
                 questions = questions.map { question ->
                     normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
