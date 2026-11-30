@@ -35,7 +35,7 @@ import com.yiqiu.shirohaquiz.state.QuizRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.nio.charset.Charsets
+import java.nio.charset.StandardCharsets
 import java.util.zip.ZipInputStream
 
 /** 单个待导入库的可编辑副本。 */
@@ -54,14 +54,14 @@ private fun extractJsonTexts(fileName: String, bytes: ByteArray): List<Pair<Stri
     val isZip = bytes.size >= 4 &&
         bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()
     if (!isZip) {
-        return listOf(fileName to bytes.toString(Charsets.UTF_8))
+        return listOf(fileName to bytes.toString(StandardCharsets.UTF_8))
     }
     val out = mutableListOf<Pair<String, String>>()
     java.util.zip.ZipInputStream(bytes.inputStream().buffered()).use { zis ->
         while (true) {
             val entry = zis.nextEntry ?: break
             if (!entry.isDirectory && entry.name.lowercase().endsWith(".json")) {
-                val text = zis.readBytes().toString(Charsets.UTF_8)
+                val text = zis.readBytes().toString(StandardCharsets.UTF_8)
                 out.add(entry.name to text)
             }
             zis.closeEntry()
