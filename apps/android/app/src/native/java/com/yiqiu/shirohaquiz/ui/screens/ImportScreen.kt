@@ -209,6 +209,7 @@ fun ImportScreen(
     var saveMode by rememberSaveable { mutableStateOf(ImportSaveMode.NEW_BANK.name) }
     var newBankGroupName by rememberSaveable { mutableStateOf(DEFAULT_BANK_GROUP_NAME) }
     var showImportRules by remember { mutableStateOf(false) }
+    var showBatchImport by remember { mutableStateOf(false) }
     var newBankName by rememberSaveable { mutableStateOf("导入题库") }
     if (showImportRules) {
         ImportRulesScreen(onBack = { showImportRules = false })
@@ -1079,6 +1080,14 @@ fun ImportScreen(
                     fillWidthContent = true,
                     onClick = { showImportRules = true }
                 )
+            ActionPillButton(
+                    icon = Icons.Rounded.CloudDownload,
+                    text = "批量导入",
+                    primary = false,
+                    enabled = !isImportBusy,
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    fillWidthContent = true,
+                    onClick = { showBatchImport = true }
             }
             Spacer(Modifier.height(10.dp))
             Row(
