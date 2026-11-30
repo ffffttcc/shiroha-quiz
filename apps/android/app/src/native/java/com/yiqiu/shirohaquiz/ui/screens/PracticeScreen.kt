@@ -484,26 +484,31 @@ fun PracticeScreen(
             }
 
             if (isPracticeRunning && QuizRepository.practiceRestoredFromSnapshot && !resumeBannerDismissed) {
-                GlassCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)
-                    ) {
-                        Text(
-                            text = "已恢复上次进度 · 第 ${QuizRepository.practiceIndex + 1}/${QuizRepository.practiceQuestions.size} 题",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        TextButton(onClick = { QuizRepository.abandonSavedPracticeSession() }) {
-                            Text("重新开始")
-                        }
-                        TextButton(onClick = { resumeBannerDismissed = true }) {
-                            Text("×")
-                        }
-                    }
-                }
+    // Change A: 自动消失——出现后 3 秒自动隐藏，手动点 × 也可关闭
+    LaunchedEffect(resumeBannerDismissed) {
+        delay(3000)
+        if (!resumeBannerDismissed) resumeBannerDismissed = true
+    }
+    GlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)
+        ) {
+            Text(
+                text = "已恢复上次进度 · 第 ${QuizRepository.practiceIndex + 1}/${QuizRepository.practiceQuestions.size} 题",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            TextButton(onClick = { QuizRepository.abandonSavedPracticeSession() }) {
+                Text("重新开始")
             }
+            TextButton(onClick = { resumeBannerDismissed = true }) {
+                Text("×")
+            }
+        }
+    }
+}
 
             if (!isPracticeRunning) {
                 // 同一标签页里退出练习后，这里要能看见「还有一场没做完」，否则一按开始就静默换了新场。
@@ -516,32 +521,37 @@ fun PracticeScreen(
                     }
                 }
                 if (savedSummary != null) {
-                    GlassCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "上次练习停在第 ${savedSummary.first}/${savedSummary.second} 题",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    text = if (savedSummary.third > 0) {
-                                        "已答 ${savedSummary.third} 题，点继续可接着做"
-                                    } else {
-                                        "还没作答，点继续可接着做"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            TextButton(onClick = { QuizRepository.resumeSavedPracticeSession() }) {
-                                Text("继续")
-                            }
-                        }
-                    }
-                }
+    // Change A: 自动消失——出现后 3 秒自动隐藏，手动点 “继续” 也可关闭
+    LaunchedEffect(savedSummary) {
+        delay(3000)
+        if (savedSummary != null) savedSummary = null
+    }
+    GlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "上次练习停在第 ${savedSummary.first}/${savedSummary.second} 题",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = if (savedSummary.third > 0) {
+                        "已答 ${savedSummary.third} 题，点继续可接着做"
+                    } else {
+                        "还没作答，点继续可接着做"
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            TextButton(onClick = { QuizRepository.resumeSavedPracticeSession() }) {
+                Text("继续")
+            }
+        }
+    }
+}
                 CompactPracticeSetupHero()
                 ChapterPracticeEntryCard(onClick = onOpenChapterPractice)
             }
