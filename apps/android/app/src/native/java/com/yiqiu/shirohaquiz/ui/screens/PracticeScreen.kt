@@ -3,12 +3,9 @@ package com.yiqiu.shirohaquiz.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -3122,10 +3119,6 @@ private fun Modifier.questionSwipeNavigation(
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit
 ): Modifier {
-    // Change: Spring constants for swipe paging animation
-    private val SWIPE_DAMPING = 0.8f
-    private val SWIPE_STIFFNESS = Spring.StiffnessMediumLow
-
     val thresholdPx = with(LocalDensity.current) { 62.dp.toPx() }
     val maxOffsetPx = with(LocalDensity.current) { 34.dp.toPx() }
     val swipeOffset = remember { mutableFloatStateOf(0f) }
@@ -3160,23 +3153,6 @@ private fun Modifier.questionSwipeNavigation(
                 swipeOffset.value = 0f
             },
             onDragStopped = {
-                // Change: 只在松手时启动一次协程进行spring动画
-                # 拖拽中仍直接赋值 swipeOffset.value = visualOffset（保跟手、不卡）
-                val target by when {
-                    dragAmount <= -thresholdPx -> -maxOffsetPx
-                    dragAmount >= thresholdPx -> maxOffsetPx
-                    else -> 0f
-                }
-                swipeScope.launch {
-                    animate(
-                        initialValue = swipeOffset.value,
-                        targetValue = target,
-                        animationSpec = spring(
-                            dampingRatio = SWIPE_DAMPING,
-                            stiffness = SWIPE_STIFFNESS
-                        )
-                    ) { value, _ -> swipeOffset.value = value }
-                }
                 when {
                     dragAmount <= -thresholdPx -> onSwipeLeft()
                     dragAmount >= thresholdPx -> onSwipeRight()
