@@ -35,6 +35,8 @@ import com.yiqiu.shirohaquiz.state.QuizRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.charset.Charsets
+import java.util.zip.ZipInputStream
 
 /** 单个待导入库的可编辑副本。 */
 private data class EditingBank(
@@ -46,6 +48,27 @@ private data class EditingBank(
 )
 
 private const val MAX_FILE_BYTES = 50L * 1024 * 1024
+
+/** 从字节里提取出所有待解析的 JSON 文本；支持 zip 包（包内多个 .json）与单个 json 文件。 */
+private fun extractJsonTexts(fileName: String, bytes: ByteArray): List<Pair<String, String>> {
+    val isZip = bytes.size >= 4 &&
+        bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()
+    if (!isZip) {
+        return listOf(fileName to bytes.toString(Charsets.UTF_8))
+    }
+    val out = mutableListOf<Pair<String, String>>()
+    java.util.zip.ZipInputStream(bytes.inputStream().buffered()).use { zis ->
+        while (true) {
+            val entry = zis.nextEntry ?: break
+            if (!entry.isDirectory && entry.name.lowercase().endsWith(".json")) {
+                val text = zis.readBytes().toString(Charsets.UTF_8)
+                out.add(entry.name to text)
+            }
+            zis.closeEntry()
+        }
+    }
+    return out
+}
 
 @Composable
 fun BatchImportScreen(onBack: () -> Unit) {
@@ -100,9 +123,9 @@ fun BatchImportScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
-                onClick = { picker.launch(arrayOf("application/json", "*/*")) },
+                onClick = { picker.launch(arrayOf("application/json", "application/zip", "application/x-zip-compressed", "*/*")) },
                 enabled = !loading && !importing
-            ) { Text("选择 JSON 文件") }
+            ) { Text("选择 JSON/压缩包") }
             TextButton(
                 onClick = {
                     pending = emptyList()
@@ -239,35 +262,37 @@ private fun parsePicked(
     for (uri in uris) {
         val name = uri.lastPathSegment ?: "未命名文件"
         try {
-            val size = runCatching {
-                context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
-            }.getOrNull() ?: -1L
-            if (size > MAX_FILE_BYTES) {
-                errs.add("$name：文件超过 50MB，已跳过")
-                continue
-            }
-            val text = context.contentResolver.openInputStream(uri)?.use { input ->
-                input.readBytes().toString(Charsets.UTF_8)
-            }
-            if (text.isNullOrBlank()) {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes == null || bytes.isEmpty()) {
                 errs.add("$name：读取为空")
                 continue
             }
-            val preview = QuizRepository.parseImportJsonPreview(text)
-            if (preview == null || preview.banks.isEmpty()) {
-                errs.add("$name：不是可识别的题库 JSON（${preview?.message ?: "解析失败"}）")
+            if (bytes.size > MAX_FILE_BYTES) {
+                errs.add("$name：文件超过 50MB，已跳过")
                 continue
             }
-            preview.banks.forEach { bank ->
-                out.add(
-                    EditingBank(
-                        index = index++,
-                        bank = bank,
-                        groupName = bank.groupName,
-                        bookName = bank.bookName,
-                        name = bank.name
+            val texts = extractJsonTexts(name, bytes)
+            if (texts.isEmpty()) {
+                errs.add("$name：压缩包里没有 .json 文件")
+                continue
+            }
+            for ((entryName, text) in texts) {
+                val preview = QuizRepository.parseImportJsonPreview(text)
+                if (preview == null || preview.banks.isEmpty()) {
+                    errs.add("$entryName：不是可识别的题库 JSON（${preview?.message ?: "解析失败"}）")
+                    continue
+                }
+                preview.banks.forEach { bank ->
+                    out.add(
+                        EditingBank(
+                            index = index++,
+                            bank = bank,
+                            groupName = bank.groupName,
+                            bookName = bank.bookName,
+                            name = bank.name
+                        )
                     )
-                )
+                }
             }
         } catch (t: Throwable) {
             errs.add("$name：${t.javaClass.simpleName} ${t.message ?: ""}".trim())
