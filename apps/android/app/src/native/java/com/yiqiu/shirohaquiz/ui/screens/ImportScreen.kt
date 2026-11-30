@@ -253,7 +253,7 @@ fun ImportScreen(
     }
 
     // 批量导入处理
-    private fun performBatchImport() {
+    fun performBatchImport() {
         isBatchImport = true
         batchImportResult = null
         val selectedUris = batchSelectedUris.value
@@ -268,8 +268,8 @@ fun ImportScreen(
             for (uri in selectedUris) {
                 try {
                     val fileSizeOk = checkImportFileSize(context, uri, null)
-                    if (fileSizeOk.isNotBlank()) {
-                        skipped.add(fileSizeOk)
+                    if (fileSizeOk.blockMessage != null || fileSizeOk.warnMessage != null) {
+                        skipped.add(fileSizeOk.blockMessage ?: fileSizeOk.warnMessage)
                         continue
                     }
                     val selectedFileName = queryFileName(context, uri)
