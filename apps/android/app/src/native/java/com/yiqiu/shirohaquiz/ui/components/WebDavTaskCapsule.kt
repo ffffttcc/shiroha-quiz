@@ -22,6 +22,14 @@ fun WebDavTaskCapsule(visible: Boolean, onOpen: () -> Unit, modifier: Modifier =
     val task by manager.task.collectAsState()
     val value = task ?: return
     if (!visible) return
+
+    // Change A: 自动消失——出现后 3 秒自动隐藏，手动点“收起”也可关闭
+    // value 作 LaunchedEffect Key，每条新提示会重新计时，满足「每条新提示要重置计时」
+    LaunchedEffect(value) {
+        delay(3000)
+        manager.dismissFinishedTask()
+    }
+
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
             TextButton(onClick = onOpen, modifier = Modifier.weight(1f)) {
