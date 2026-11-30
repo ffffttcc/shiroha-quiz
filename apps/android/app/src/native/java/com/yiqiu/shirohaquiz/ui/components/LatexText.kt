@@ -107,6 +107,7 @@ sealed class Segment {
 }
 
 private val BARE_LATEX_CMD = Regex("""\\(?:mathrm|frac|sqrt|ce|text|mathit)\b""")
+private val BARE_SUBSCRIPT = Regex("""[A-Za-z0-9]+(?:\s*[_^]\{[^}]{1,10}\})+""")
 
 private fun wrapBareLatex(src: String): String {
     val sb = StringBuilder(src.length + 16)
@@ -116,6 +117,7 @@ private fun wrapBareLatex(src: String): String {
         val c = src[i]
         if (c == '$') { inDollar = !inDollar; sb.append(c); i++; continue }
         if (!inDollar) {
+            // Try BARE_LATEX_CMD first (existing logic)
             val m = BARE_LATEX_CMD.find(src, i)
             if (m != null && m.range.first == i) {
                 var j = i
@@ -129,6 +131,13 @@ private fun wrapBareLatex(src: String): String {
                 }
                 sb.append('$').append(src, i, j).append('$')
                 i = j
+                continue
+            }
+            // Try BARE_SUBSCRIPT as fallback (e.g. H_{1}, H_{2}, B_{2})
+            val m2 = BARE_SUBSCRIPT.find(src, i)
+            if (m2 != null && m2.range.first == i) {
+                sb.append('$').append(src, i, m2.range.last + 1).append('$')
+                i = m2.range.last + 1
                 continue
             }
         }
