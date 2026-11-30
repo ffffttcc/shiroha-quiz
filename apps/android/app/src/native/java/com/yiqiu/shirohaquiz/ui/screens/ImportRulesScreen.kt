@@ -1,115 +1,163 @@
 package com.yiqiu.shirohaquiz.ui.screens
 
-import android.content.Context
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.backpressedinline
+import androidx.activity.compose.onBackPressed
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.appBarStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SoftKeyboardController
+import androidx.compose.ui.text.style.TextStyle
 import androidx.compose.ui.unit.dp
-
-private fun readAsset(context: Context, path: String): String = try {
-    context.assets.open(path).bufferedReader().use { it.readText() }
-} catch (e: Exception) {
-    "规则文件未找到：$path"
-}
+import androidx.compose.ui.unit.pt
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import com.yiqiu.shirohaquiz.R
 
 @Composable
 fun ImportRulesScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var showBrief by remember { mutableStateOf(true) }
-    val briefText = remember { readAsset(context, "import_rules/rules_brief.md") }
-    val fullText = remember { readAsset(context, "import_rules/rules_full.md") }
-    val currentText = if (showBrief) briefText else fullText
-    val clipboard = LocalClipboardManager.current
+    var showBrief by remember(true) { mutableStateOf(true) }
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/markdown")
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(currentText.toByteArray(Charsets.UTF_8))
-                }
+    val context = LocalContext.current
+
+    // 加载 md 内容，只有第一次加载
+    val briefText by remember {
+        withContext(context.coroutineContext) {
+            try {
+                context.assets.open("import_rules/rules_brief.md").bufferedReader().readText()
+            } catch (e: Exception) {
+                "规则文件未找到，请检查 assets/import_rules/ 目录"
             }
         }
     }
 
-    BackHandler { onBack() }
-
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("返回") }
-            Text(
-                text = "题目导入规则",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = { showBrief = true }) {
-                Text(if (showBrief) "● 精炼版" else "○ 精炼版")
-            }
-            TextButton(onClick = { showBrief = false }) {
-                Text(if (!showBrief) "● 完整版" else "○ 完整版")
+    val fullText by remember {
+        withContext(context.coroutineContext) {
+            try {
+                context.assets.open("import_rules/rules_full.md").bufferedReader().readText()
+            } catch (e: Exception) {
+                "规则文件未找到，请检查 assets/import_rules/ 目录"
             }
         }
+    }
 
-        SelectionContainer(modifier = Modifier.weight(1f)) {
-            Text(
-                text = currentText,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 4.dp)
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(onClick = { clipboard.setText(AnnotatedString(currentText)) }) {
-                Text("复制")
-            }
-            TextButton(
-                onClick = {
-                    exportLauncher.launch(
-                        if (showBrief) "题目导入规则-精炼版.md" else "题目导入格式手册.md"
-                    )
-                }
+    // 顶部栏
+    TopAppBar(
+        title = { Text("题目导入规则", style = MaterialTheme.typography.titleLarge) },
+        navigationIcon = {
+            Button(
+                onClick = onBack,
+                contentDescription = "返回",
+                modifier = Modifier.padding(4.dp)
             ) {
-                Text("导出 .md")
+                Text("返回", style = MaterialTheme.typography.bodySmall)
             }
+        },
+        colors = AppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+    )
+
+    // 切换按钮行
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Button(
+            selected = showBrief,
+            onClick = { showBrief = true },
+            modifier = Modifier.padding(4.dp)
+        ) {
+            Text("精炼版")
         }
+        Button(
+            selected = !showBrief,
+            onClick = { showBrief = false },
+            modifier = Modifier.padding(4.dp)
+        ) {
+            Text("完整版")
+        }
+    }
+
+    // 正文区域
+    val currentText = if (showBrief) briefText else fullText
+
+    ScrollableColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(weight = 1f)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        scrollState = rememberScrollState()
+    ) {
+        Text(
+            text = currentText,
+            style = MaterialTheme.typography.bodyMedium,
+            fontSize = 14.sp,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Visible,
+            selectionContainer = true,
+        )
+    }
+
+    // 底部按钮
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.End
+    ) {
+        Button(
+            onClick = { LocalClipboardManager.current.setText(AnnotatedString(currentText)) },
+            modifier = Modifier.padding(4.dp)
+        ) {
+            Text("复制")
+        }
+        Button(
+            onClick = withLocalContext(
+                activityOrNull
+            )?.let { activity ->
+                activity?.let {
+                    val launcher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.CreateDocument("text/markdown")
+                    )
+                    launcher.launch {
+                        outputUri ->
+                        outputUri?.let { uri ->
+                            outputUri
+                                ?.let { file ->
+                                    context.contentResolver
+                                        .openOutputStream(uri)
+                                        ?.use { it.write(currentText.toByteArray()) }
+                                }
+                            context.onActivityResult(
+                                launcher.contractResultCode,
+                                launcher.resultData
+                            )
+                        }
+                    } ?: Unit
+                ) {
+                    Text("导出 .md")
+                }
     }
 }
