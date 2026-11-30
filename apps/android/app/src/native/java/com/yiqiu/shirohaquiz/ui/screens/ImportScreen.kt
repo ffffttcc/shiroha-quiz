@@ -121,7 +121,6 @@ import com.yiqiu.shirohaquiz.state.DEFAULT_BANK_GROUP_NAME
 import com.yiqiu.shirohaquiz.state.QuizRepository
 import com.yiqiu.shirohaquiz.ui.components.ActionPillButton
 import com.yiqiu.shirohaquiz.ui.components.ShirohaBankScopeItems
-import com.yiqiu.shirohaquiz.ui.screens.BatchImportScreen
 import com.yiqiu.shirohaquiz.ui.components.AiAnalysisFillPanel
 import com.yiqiu.shirohaquiz.R
 import com.yiqiu.shirohaquiz.ui.components.GlassCard
@@ -210,18 +209,7 @@ fun ImportScreen(
     var saveMode by rememberSaveable { mutableStateOf(ImportSaveMode.NEW_BANK.name) }
     var newBankGroupName by rememberSaveable { mutableStateOf(DEFAULT_BANK_GROUP_NAME) }
     var showImportRules by remember { mutableStateOf(false) }
-    var showBatchImport by remember { mutableStateOf(false) }
     var newBankName by rememberSaveable { mutableStateOf("导入题库") }
-    if (showBatchImport) {
-        BatchImportScreen(
-            onBack = { showBatchImport = false },
-            onImportFinished = { imported, skipped, failed ->
-                statusText = "批量导入完成：导入 $imported，跳过 $skipped，失败 $failed"
-                isStatusWarn = failed > 0
-            }
-        )
-        return
-    }
     if (showImportRules) {
         ImportRulesScreen(onBack = { showImportRules = false })
         return
@@ -1091,15 +1079,6 @@ fun ImportScreen(
                     fillWidthContent = true,
                     onClick = { showImportRules = true }
                 )
-                TextButton(
-                    onClick = { showBatchImport = true },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    fillWidthContent = true,
-                ) {
-                    Text(text = "批量导入")
-                }
             }
             Spacer(Modifier.height(10.dp))
             Row(
