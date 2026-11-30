@@ -207,7 +207,12 @@ fun ImportScreen(
     var aiStopRequested by remember { mutableStateOf(false) }
     var saveMode by rememberSaveable { mutableStateOf(ImportSaveMode.NEW_BANK.name) }
     var newBankGroupName by rememberSaveable { mutableStateOf(DEFAULT_BANK_GROUP_NAME) }
+    var showImportRules by remember { mutableStateOf(false) }
     var newBankName by rememberSaveable { mutableStateOf("导入题库") }
+    if (showImportRules) {
+        ImportRulesScreen(onBack = { showImportRules = false })
+        return
+    }
     var appendTargetBankId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(selectedFileName) {
@@ -1061,6 +1066,17 @@ fun ImportScreen(
                         .height(50.dp),
                     fillWidthContent = true,
                     onClick = onOpenDocumentRecognition
+                )
+                ActionPillButton(
+                    icon = Icons.Rounded.Info,
+                    text = "题目导入规则",
+                    primary = false,
+                    enabled = !isImportBusy,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    fillWidthContent = true,
+                    onClick = { showImportRules = true }
                 )
             }
             Spacer(Modifier.height(10.dp))
