@@ -7978,3 +7978,70 @@ object QuizRepository {
     }
 
 }
+
+/**
+ * 批量导入请求数据类
+ */
+data class BankImportRequest(
+    val groupName: String,   // 科目
+    val bookName: String,    // 书（可空串，默认退化回一级）
+    val name: String,        // 章节 / 题库名
+    val questions: List<Question>
+)
+
+/** 批量导入结果汇总 */
+data class BankImportSummary(
+    val imported: Int,     // 成功导入的数量
+    val skipped: Int,      // 已跳过（含重名）
+    val failed: Int,       // 失败的数量
+    val messages: List<String>  // 失败消息列表
+)
+
+/**
+ * 批量导入函数
+ * - 逐条处理每个请求
+ * - 当 skipExisting=true 且 groupName+bookName+name 全同时，计入 skipped 并记录消息，不重复落库
+ * - 否则调用现有 importBank 落库
+ * - 单条失败不影响其它条目（try/catch，计入 failed）
+ * - 返回汇总信息
+ */
+fun importBanksBatch(
+    context: Context,
+    requests: List<BankImportRequest>,
+    skipExisting: Boolean = true
+): BankImportSummary {
+    var imported = 0
+    var skipped = 0
+    var failed = 0
+    val messages = mutableListOf<String>()
+
+    for (request in requests) {
+        try {
+            // 检查重名：groupName + bookName + name 全同则视为同一库
+            val alreadyExists = banks.any {
+                it.groupName == request.groupName &&
+                    it.bookName == request.bookName &&
+                    it.name == request.name
+            }
+            if (skipExisting && alreadyExists) {
+                skipped++
+                messages.add("跳过: 已存在相同科目“${request.groupName}”书“${request.bookName}”章节“${request.name}”")
+                continue
+            }
+
+            // 调用现有 importBank 落库
+            importBank(
+                context,
+                request.name,
+                request.questions,
+                request.groupName
+            )
+            imported++
+        } catch (e: Exception) {
+            failed++
+            messages.add("${request.name}: ${e.message ?: "未知错误"}")
+        }
+    }
+
+    return BankImportSummary(imported = imported, skipped = skipped, failed = failed, messages = messages.toList())
+}
