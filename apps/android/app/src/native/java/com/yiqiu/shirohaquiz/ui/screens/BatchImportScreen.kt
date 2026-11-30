@@ -68,34 +68,32 @@ fun BatchImportScreen(
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        val newUris = fileUris.toMutableSet()
+        val newUris = fileUris.value.toMutableSet()
         newUris.addAll(uris)
-        fileUris.clear()
-        fileUris.addAll(newUris.sortedBy { it.lastPathSegment ?: "" })
-        val newStates = fileStates.toMutableMap()
+        fileUris.value = newUris.sortedBy { it.lastPathSegment ?: "" }.toMutableList()
+        val newStates = fileStates.value.toMutableMap()
         newUris.forEach { uri ->
             if (!newStates.containsKey(uri.toString())) {
                 newStates[uri.toString()] = FileState()
             }
         }
-        fileStates.clear()
-        fileStates.putAll(newStates)
+        fileStates.value = newStates
     }
 
     fun removeFile(uri: Uri) {
         val key = uri.toString()
-        fileUris.removeAll { it.toString() == key }
-        fileStates.remove(key)
+        fileUris.value = fileUris.value.filter { it.toString() != key }
+        fileStates.value = fileStates.value - key
     }
 
     fun doImport() {
-        if (fileUris.isEmpty() || isImporting) return
+        if (fileUris.value.isEmpty() || isImporting) return
         isImporting = true
         importResult = null
         statusText = "正在导入..."
 
-        val requests = fileUris.mapNotNull { uri ->
-            val state = fileStates[uri.toString()] ?: return@mapNotNull null
+        val requests = fileUris.value.mapNotNull { uri ->
+            val state = fileStates.value[uri.toString()] ?: return@mapNotNull null
             val content = readUriContent(context, uri) ?: return@mapNotNull null
             val questions = parseQuestionsFromContent(content) ?: return@mapNotNull null
             QuizRepository.BankImportRequest(
@@ -153,9 +151,9 @@ fun BatchImportScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (fileUris.isNotEmpty()) {
+        if (fileUris.value.isNotEmpty()) {
             Text(
-                text = "已选 ${fileUris.size} 个文件：",
+                text = "已选 ${fileUris.value.size} 个文件：",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -167,9 +165,9 @@ fun BatchImportScreen(
                     .verticalScroll(rememberScrollState())
                     .height(300.dp)
             ) {
-                fileUris.forEach { uri ->
+                fileUris.value.forEach { uri ->
                     val key = uri.toString()
-                    val state = fileStates[key] ?: FileState()
+                    val state = fileStates.value[key] ?: FileState()
                     val fileName = uri.lastPathSegment ?: key
 
                     Column(
@@ -226,7 +224,7 @@ fun BatchImportScreen(
 
         Button(
             onClick = { doImport() },
-            enabled = fileUris.isNotEmpty() && !isImporting,
+            enabled = fileUris.value.isNotEmpty() && !isImporting,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (isImporting) {
@@ -293,6 +291,8 @@ fun BatchImportScreen(
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 3
             )
+        } else {
+            Spacer(modifier = Modifier.height(0.dp))
         }
     }
 }
