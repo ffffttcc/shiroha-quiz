@@ -1085,14 +1085,14 @@ fun ImportScreen(
                     onClick = { showImportRules = true }
                 )
             ActionPillButton(
-                    icon = Icons.Rounded.CloudDownload,
+                    icon = Icons.Rounded.Info,
                     text = "批量导入",
                     primary = false,
                     enabled = !isImportBusy,
                     modifier = Modifier.weight(1f).height(50.dp),
                     fillWidthContent = true,
                     onClick = { showBatchImport = true }
-            }
+                )
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
