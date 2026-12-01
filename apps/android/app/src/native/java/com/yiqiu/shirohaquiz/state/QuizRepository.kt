@@ -868,14 +868,15 @@ object QuizRepository {
 ) {
         appContext = context.applicationContext
         val cleanGroupName = normalizeBankGroupName(groupName)
+        // name 首尾空白精确相等（ trim + equals ），groupName 规范化后相等
         val cleanName = name.trim().ifBlank { "导入题库" }
         
-        // 防重守卫：同 groupName 且同 name 已存在时，追加合并，不再新建分片库
+        // ── guard：同组同名已存在则合并并返回，否则走新建流程 ──────────────────────
         val existingBank = banks.firstOrNull {
             normalizeBankGroupName(it.groupName) == cleanGroupName && it.name == cleanName
         }
         if (existingBank != null) {
-            // 合并去重：按题目 id 去重后追加
+            // 合并去重：按题目 id 去重后追加进原库 questions
             val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
             val newQuestions = questions.map { question ->
                 normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
@@ -894,6 +895,7 @@ object QuizRepository {
                     persist()
                 }
             }
+            // 更新活跃 bank 与练习范围，重置后直接返回（不新建分片库）
             activeBankId = existingBank.id
             practiceScopeType = PRACTICE_SCOPE_BANK
             practiceScopeValue = existingBank.id
@@ -901,8 +903,7 @@ object QuizRepository {
             resetExam()
             return
         }
-        
-        // 无同名库：按原逻辑新建
+        // ── 无同名库：按原逻辑新建 ──────────────────────────────────────────────
         val cleanNameFinal = uniqueBankNameInGroup(cleanName, cleanGroupName)
         val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
         val bank = sanitizeBank(
