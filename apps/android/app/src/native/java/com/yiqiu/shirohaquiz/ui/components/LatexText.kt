@@ -36,8 +36,36 @@ fun LatexText(
 ) {
     val segments = remember(text) { splitLatex(text) }
     
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        segments.forEachIndexed { idx, seg ->
+    // Ensure formula segments come before plain text in each mixed segment for proper left-to-right layout
+    val orderedSegments = remember(segments) {
+        val formulas = segments.filter { it is Segment.Formula }
+        val plains = segments.filter { it is Segment.Plain }
+        // If we have formula followed by plain text, keep that order; otherwise preserve original order
+        if (formulas.isNotEmpty() && plains.isNotEmpty()) {
+            // Find the first formula and first plain text in original order
+            val firstFormulaIdx = segments.indexOfFirst { it is Segment.Formula }
+            val firstPlainIdx = segments.indexOfFirst { it is Segment.Plain }
+            if (firstFormulaIdx < firstPlainIdx) {
+                // Formula comes first, keep original order
+                segments
+            } else {
+                // Plain comes first, but we want formula first for proper LTR layout
+                // Reorder: formulas first, then plains (preserving relative order within each group)
+                formulas + plains
+            }
+        } else {
+            segments
+        }
+    }
+    
+    Row(
+        modifier = modifier
+            .fillMaxWidth()  // Ensure row takes full width for proper layout
+            .wrapContentWidth(Alignment.Start),  // Align content to start (left)
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        orderedSegments.forEachIndexed { idx, seg ->
             when (seg) {
                 is Segment.Plain -> {
                     Text(
@@ -45,7 +73,8 @@ fun LatexText(
                         fontSize = 14.sp,
                         color = Color(0xFF1A1A2E),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)  // Allow text to take remaining space
                     )
                 }
                 is Segment.Formula -> {
@@ -72,7 +101,10 @@ fun LatexText(
                         Image(
                             bitmap = bmpNonNull.asImageBitmap(),
                             contentDescription = null,
-                            modifier = Modifier.height(heightPx.dp).width(wDp.dp)
+                            modifier = Modifier
+                                .height(heightPx.dp)
+                                .width(wDp.dp)
+                                .wrapContentWidth(Alignment.Start)  // Ensure image doesn't expand beyond its width
                         )
                     } else if (err != null) {
                         err?.let { Log.d("LatexTextDbg", "tex=[${seg.tex}] err=$it") }
@@ -94,7 +126,7 @@ fun LatexText(
                     }
                 }
             }
-            if (idx < segments.lastIndex) {
+            if (idx < orderedSegments.lastIndex) {
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 4.dp))
             }
         }
@@ -107,7 +139,9 @@ sealed class Segment {
 }
 
 private val BARE_LATEX_CMD = Regex("""\\(?:mathrm|frac|sqrt|ce|text|mathit)\b""")
-private val BARE_SUBSCRIPT = Regex("""[A-Za-z0-9]+(?:\s*[_^]\{[^}]{1,10}\})+""")
+private val BARE_SUBSCRIPT = Regex("""[A-Za-z0-9]+(?:\\s*[_^]\\{[^}]{1,10}\\})+""")
+// Extended pattern to match LaTeX commands with multiple brace groups like \mathrm{H}_{1}
+private val BARE_LATEX_MULTI = Regex("""\\(?:mathrm|frac|sqrt|ce|text|mathit)(?:\\s*\\{[^}]{1,50}\\})+(?:\\s*[_^]\\{[^}]{1,10}\\})*""")
 
 private fun wrapBareLatex(src: String): String {
     val sb = StringBuilder(src.length + 16)
@@ -117,7 +151,14 @@ private fun wrapBareLatex(src: String): String {
         val c = src[i]
         if (c == '$') { inDollar = !inDollar; sb.append(c); i++; continue }
         if (!inDollar) {
-            // Try BARE_LATEX_CMD first (existing logic)
+            // Try BARE_LATEX_MULTI first (handles multi-brace commands like \mathrm{H}_{1})
+            val mMulti = BARE_LATEX_MULTI.find(src, i)
+            if (mMulti != null && mMulti.range.first == i) {
+                sb.append('$').append(src, i, mMulti.range.last + 1).append('$')
+                i = mMulti.range.last + 1
+                continue
+            }
+            // Try BARE_LATEX_CMD first (existing logic for single-brace commands)
             val m = BARE_LATEX_CMD.find(src, i)
             if (m != null && m.range.first == i) {
                 var j = i
