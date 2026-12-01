@@ -141,10 +141,16 @@ sealed class Segment {
     data class Formula(val tex: String) : Segment()
 }
 
-private val BARE_LATEX_CMD = Regex("""\\(?:mathrm|frac|sqrt|ce|text|mathit)\b""")
-private val BARE_SUBSCRIPT = Regex("""[A-Za-z0-9]+(?:\\s*[_^]\\{[^}]+\\})+""")
+// Regex patterns for detecting LaTeX commands in plain text
+// These are exposed as pattern strings for unit testing
+internal val BARE_LATEX_CMD_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)\b"""
+internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\\s*[_^]\\{[^}]+\\})+"""
+internal val BARE_LATEX_MULTI_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)(?:\\s*\\{[^}]+\\})+(?:\\s*[_^]\\{[^}]+\\})*"""
+
+private val BARE_LATEX_CMD = Regex(BARE_LATEX_CMD_PATTERN)
+private val BARE_SUBSCRIPT = Regex(BARE_SUBSCRIPT_PATTERN)
 // Extended pattern to match LaTeX commands with multiple brace groups like \mathrm{H}_{1}
-private val BARE_LATEX_MULTI = Regex("""\\(?:mathrm|frac|sqrt|ce|text|mathit)(?:\\s*\\{[^}]+\\})+(?:\\s*[_^]\\{[^}]+\\})*""")
+private val BARE_LATEX_MULTI = Regex(BARE_LATEX_MULTI_PATTERN)
 
 private fun wrapBareLatex(src: String): String {
     val sb = StringBuilder(src.length + 16)
