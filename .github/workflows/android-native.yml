@@ -84,11 +84,10 @@ jobs:
       # configures a signing config when that file exists (app/build.gradle.kts
       # signingConfigs block). The repo does not ship keystore.properties and this
       # workflow uses no secrets, so release is intentionally not built here.
-      - name: Verify debug keystore exists
+      - name: Verify debug keystore
         run: |
           ls -l app/debug.keystore
           test -s app/debug.keystore
-        run: |
           keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey
 
       - name: Build native debug APK
@@ -128,11 +127,10 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Verify debug keystore exists
+      - name: Verify debug keystore
         run: |
           ls -l app/debug.keystore
           test -s app/debug.keystore
-        run: |
           keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey
 
       - name: Build native release APK
