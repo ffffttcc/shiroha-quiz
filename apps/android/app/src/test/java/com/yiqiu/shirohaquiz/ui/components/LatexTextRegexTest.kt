@@ -1,8 +1,8 @@
 package com.yiqiu.shirohaquiz.ui.components
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
-import kotlin.test.assertTrue
-import kotlin.test.assertFalse
 import java.util.regex.Pattern
 
 /**
@@ -16,22 +16,22 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_CMD_PATTERN compiles`() {
-        Pattern.compile(BARE_LATEX_CMD_PATTERN)
+        Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN)
     }
 
     @Test
     fun `BARE_SUBSCRIPT_PATTERN compiles`() {
-        Pattern.compile(BARE_SUBSCRIPT_PATTERN)
+        Pattern.compile(LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN)
     }
 
     @Test
     fun `BARE_LATEX_MULTI_PATTERN compiles`() {
-        Pattern.compile(BARE_LATEX_MULTI_PATTERN)
+        Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN)
     }
 
     @Test
     fun `BARE_LATEX_MULTI matches multi-brace commands`() {
-        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN)
+        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN)
         
         // Should match \mathrm{H}_{1}
         assertTrue("Should match \\mathrm{H}_{1}", 
@@ -139,10 +139,11 @@ class LatexTextRegexTest {
     }
 }
 
-// These constants are duplicated from LatexText.kt for testing purposes
-// They MUST be kept in sync with LatexText.kt
-// If LatexText.kt patterns change, update these constants and run tests to verify
-object LatexTextRegexTest {
+/**
+ * Pattern constants from LatexText.kt - MUST be kept in sync
+ * If LatexText.kt patterns change, update these constants and run tests to verify
+ */
+object LatexTextRegexTestConstants {
     const val BARE_LATEX_CMD_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)\b"""
     const val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\\s*[_^]\{[^}]+\})+"""
     const val BARE_LATEX_MULTI_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)(?:\\s*\{[^}]+\})+(?:\\s*[_^]\{[^}]+\})*"""
