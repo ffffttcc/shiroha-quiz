@@ -4,6 +4,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.util.regex.Pattern
+import java.util.regex.PatternSyntaxException
 
 /**
  * Unit tests for LaTeX regex patterns in LatexText.kt
@@ -16,17 +17,42 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_CMD_PATTERN compiles`() {
-        Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN)
+        val p = LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN
+        println("PATTERN CMD: |$p|")
+        Pattern.compile(p)
     }
 
     @Test
     fun `BARE_SUBSCRIPT_PATTERN compiles`() {
-        Pattern.compile(LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN)
+        val p = LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN
+        println("PATTERN SUB: |$p|")
+        Pattern.compile(p)
     }
 
     @Test
     fun `BARE_LATEX_MULTI_PATTERN compiles`() {
-        Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN)
+        val p = LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN
+        println("PATTERN MULTI: |$p|")
+        Pattern.compile(p)
+    }
+
+    @Test
+    fun `diagnose all patterns`() {
+        val patterns = mapOf(
+            "CMD" to LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN,
+            "SUB" to LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN,
+            "MULTI" to LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN
+        )
+        for ((name, p) in patterns) {
+            println("DIAG $name: |$p|")
+            try {
+                Pattern.compile(p)
+                println("DIAG $name: COMPILE OK")
+            } catch (e: PatternSyntaxException) {
+                println("DIAG $name: COMPILE FAIL - ${e.message}")
+                throw e
+            }
+        }
     }
 
     @Test
@@ -64,7 +90,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_SUBSCRIPT matches subscript patterns`() {
-        val pattern = Pattern.compile(BARE_SUBSCRIPT_PATTERN)
+        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN)
         
         // Should match H_{1}
         assertTrue("Should match H_{1}", pattern.matcher("H_{1}").find())
@@ -87,7 +113,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_CMD matches LaTeX commands`() {
-        val pattern = Pattern.compile(BARE_LATEX_CMD_PATTERN)
+        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN)
         
         // Should match \mathrm
         assertTrue("Should match \\mathrm", pattern.matcher("\\mathrm").find())
@@ -110,7 +136,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_SUBSCRIPT does not match plain text`() {
-        val pattern = Pattern.compile(BARE_SUBSCRIPT_PATTERN)
+        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN)
         
         // Should not match plain text without subscript
         assertFalse("Should not match plain text", pattern.matcher("激动组胺 受体").find())
@@ -121,7 +147,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_MULTI does not match plain text`() {
-        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN)
+        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN)
         
         // Should not match plain text without LaTeX commands
         assertFalse("Should not match plain text", pattern.matcher("激动组胺 受体").find())
@@ -132,7 +158,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_CMD does not match plain text`() {
-        val pattern = Pattern.compile(BARE_LATEX_CMD_PATTERN)
+        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN)
         
         // Should not match plain text
         assertFalse("Should not match plain text", pattern.matcher("Hello World").find())
