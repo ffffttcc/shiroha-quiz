@@ -919,6 +919,7 @@ object QuizRepository {
         return
     }
     // ── 无同名库：按原逻辑新建 ──────────────────────────────────────────────
+    val cleanNameFinal = uniqueBankNameInGroup(cleanName, cleanGroupName)
     // 库名：bookName 非空时用 bookName（书名），为空时用章节名 cleanNameFinal
     val bankName = if (bookName.isNotBlank()) bookName else cleanNameFinal
     val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
