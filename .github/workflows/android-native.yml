@@ -102,9 +102,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  native-release:
-    if: false
-    name: Native release APK
+  build-release:
+    name: Build Release APK
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -129,16 +128,21 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      # release 复用仓库内 debug.keystore（口令 android / 别名 androiddebugkey），
-      # 因此正式包与现有 debug 包签名一致：可直接 pm install -r 覆盖升级，不必卸载、不丢题库。
-      # isMinifyEnabled=true 保持不动：混淆风险只能在装机后暴露，不许为了绿先关。
+      - name: Restore debug keystore
+        env:
+          KS_B64: "${{ secrets.KS_B64 }}"
+        run: |
+          mkdir -p app
+          printf '%s' "$KS_B64" | base64 -d > app/debug.keystore
+          ls -l app/debug.keystore
+
       - name: Build native release APK
-        run: ./gradlew --no-daemon --stacktrace :app:assembleNativeDebug
+        run: ./gradlew --no-daemon --stacktrace :app:assembleNativeRelease
 
       - name: Upload native release APK
         uses: actions/upload-artifact@v4
         with:
           name: native-release-apk-${{ steps.vars.outputs.short_sha }}
-          path: apps/android/app/build/outputs/apk/native/debug/**/*.apk
+          path: apps/android/app/build/outputs/apk/native/release/**/*.apk
           if-no-files-found: error
           retention-days: 14

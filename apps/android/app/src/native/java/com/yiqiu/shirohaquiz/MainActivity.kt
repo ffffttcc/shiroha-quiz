@@ -162,7 +162,12 @@ class MainActivity : ComponentActivity() {
                             sb.appendLine("cacheHitMs=$cacheHitMs (firstRenderMs=$firstRenderMs)")
                             sb.appendLine("summary ok=$okCount/${formulas.size} warmUpMs=$warmUpMs totalMs=$totalMs cacheHitMs=$cacheHitMs")
                             writeSelfTest(sb.toString())
-                            java.io.File(filesDir, "latex_selftest.DONE").writeText("ok ${System.currentTimeMillis()}")
+                            // 重装后 uid 变更可能导致 EACCES，故容错
+                            runCatching {
+                                java.io.File(filesDir, "latex_selftest.DONE").writeText("ok ${System.currentTimeMillis()}")
+                            }.onFailure { e ->
+                                Log.w("LaTeX", "写自检标记失败(文件=latex_selftest.DONE): ${e.message}")
+                            }
                             renderer.release()
                             rootGroup.removeView(host)
                         }
@@ -172,10 +177,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // 重装后 uid 变更可能导致 EACCES，故容错
     private fun writeSelfTest(text: String) {
+        // 重装后 uid 变更可能导致 EACCES，故容错
         runCatching {
             java.io.File(filesDir, "latex_selftest.txt").writeText(text)
-            Log.d("LatexRender", "selftest written, ${text.length} chars")
+            Log.d("LaTeX", "selftest written, ${text.length} chars")
+        }.onFailure { e ->
+            Log.w("LaTeX", "写自检标记失败(文件=latex_selftest.txt): ${e.message}")
         }
     }
 

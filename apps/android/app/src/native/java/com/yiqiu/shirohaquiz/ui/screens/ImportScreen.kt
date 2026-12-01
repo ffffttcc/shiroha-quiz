@@ -211,6 +211,7 @@ fun ImportScreen(
     var showImportRules by remember { mutableStateOf(false) }
     var showBatchImport by remember { mutableStateOf(false) }
     var newBankName by rememberSaveable { mutableStateOf("导入题库") }
+    var newBookName by rememberSaveable { mutableStateOf("") }
     if (showImportRules) {
         ImportRulesScreen(onBack = { showImportRules = false })
         return
@@ -1767,6 +1768,13 @@ fun ImportScreen(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            OutlinedTextField(
+                                value = newBookName,
+                                onValueChange = { newBookName = it },
+                                label = { Text("书名（可留空，同一本书多次导入会合并到同一个题库，章节写进题目分类）") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             ActionPillButton(
                                 icon = Icons.Rounded.Save,
                                 text = "保存新题库",
@@ -1774,7 +1782,8 @@ fun ImportScreen(
                                 onClick = {
                                     val cleanGroupName = newBankGroupName.trim().ifBlank { DEFAULT_BANK_GROUP_NAME }
                                     val bankName = newBankName.trim().ifBlank { defaultImportBankName(selectedFileName) }
-                                    QuizRepository.importBank(context, bankName, editableQuestions, cleanGroupName)
+                                    val bookName = newBookName.trim()
+                                    QuizRepository.importBank(context, bankName, editableQuestions, cleanGroupName, bookName)
                                     statusText = "已新建题库：$cleanGroupName / $bankName，共 ${editableQuestions.size} 题。"
                                     isStatusWarn = false
                                     if (ocrImportActive) DocumentRecognitionManager.onQuestionBankImportSaved()

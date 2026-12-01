@@ -866,67 +866,89 @@ object QuizRepository {
     groupName: String = DEFAULT_BANK_GROUP_NAME,
     bookName: String = ""
 ) {
-        appContext = context.applicationContext
-        val cleanGroupName = normalizeBankGroupName(groupName)
-        // name 首尾空白精确相等（ trim + equals ），groupName 规范化后相等
-        val cleanName = name.trim().ifBlank { "导入题库" }
-        
-        // ── guard：同组同名已存在则合并并返回，否则走新建流程 ──────────────────────
-        val existingBank = banks.firstOrNull {
+    appContext = context.applicationContext
+    val cleanGroupName = normalizeBankGroupName(groupName)
+    // name 首尾空白精确相等（ trim + equals ），groupName 规范化后相等
+    val cleanName = name.trim().ifBlank { "导入题库" }
+    
+    // ── guard：按 (groupName, bookName) 去重；bookName 为空时退化为 (groupName, name) ─────────
+    val existingBank = if (bookName.isNotBlank()) {
+        // 同一本书的不同章节应归入同一库，只按 groupName + bookName 匹配
+        banks.firstOrNull {
+            normalizeBankGroupName(it.groupName) == cleanGroupName &&
+            it.bookName == bookName
+        }
+    } else {
+        // 兼容旧数据：bookName 为空时退回旧逻辑，不跨 bookName 合并
+        banks.firstOrNull {
             normalizeBankGroupName(it.groupName) == cleanGroupName && it.name == cleanName
         }
-        if (existingBank != null) {
-            // 合并去重：按题目 id 去重后追加进原库 questions
-            val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
-            val newQuestions = questions.map { question ->
-                normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
-            }
-            val existingIds = existingBank.questions.map { it.id }.toSet()
-            val uniqueNewQuestions = newQuestions.filter { it.id !in existingIds }
-            if (uniqueNewQuestions.isNotEmpty()) {
-                val appendedQuestions = sanitizeBank(
-                    existingBank.copy(questions = existingBank.questions + uniqueNewQuestions)
-                ).questions
-                val bankIndex = banks.indexOfFirst { it.id == existingBank.id }
-                if (bankIndex >= 0) {
-                    banks[bankIndex] = existingBank.copy(questions = appendedQuestions)
-                    markContentDirty(KEY_BANKS)
-                    markBankDirty(existingBank.id)
-                    persist()
-                }
-            }
-            // 更新活跃 bank 与练习范围，重置后直接返回（不新建分片库）
-            activeBankId = existingBank.id
-            practiceScopeType = PRACTICE_SCOPE_BANK
-            practiceScopeValue = existingBank.id
-            resetPracticeState()
-            resetExam()
-            return
-        }
-        // ── 无同名库：按原逻辑新建 ──────────────────────────────────────────────
-        val cleanNameFinal = uniqueBankNameInGroup(cleanName, cleanGroupName)
+    }
+    if (existingBank != null) {
+        // 合并去重：按题目 id 去重后追加进原库 questions
         val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
-        val bank = sanitizeBank(
-            QuizBank(
-                id = "bank_${System.currentTimeMillis()}",
-                name = cleanNameFinal,
-                bookName = bookName,
-                questions = questions.map { question ->
-                    normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
-                },
-                groupName = cleanGroupName
-            )
-        )
-        banks += bank
-        activeBankId = bank.id
-        markContentDirty(KEY_BANKS, KEY_ACTIVE_BANK_ID)
-        markBankDirty(bank.id)
+        val newQuestions = questions.map { question ->
+            val normalized = normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
+            // 题目 category 为空时，写入本次导入的章节名（即传入的 name）
+            if (normalized.category.isBlank()) {
+                normalized.copy(category = cleanName)
+            } else {
+                normalized
+            }
+        }
+        val existingIds = existingBank.questions.map { it.id }.toSet()
+        val uniqueNewQuestions = newQuestions.filter { it.id !in existingIds }
+        if (uniqueNewQuestions.isNotEmpty()) {
+            val appendedQuestions = sanitizeBank(
+                existingBank.copy(questions = existingBank.questions + uniqueNewQuestions)
+            ).questions
+            val bankIndex = banks.indexOfFirst { it.id == existingBank.id }
+            if (bankIndex >= 0) {
+                banks[bankIndex] = existingBank.copy(questions = appendedQuestions)
+                markContentDirty(KEY_BANKS)
+                markBankDirty(existingBank.id)
+                persist()
+            }
+        }
+        // 更新活跃 bank 与练习范围，重置后直接返回（不新建分片库）
+        activeBankId = existingBank.id
         practiceScopeType = PRACTICE_SCOPE_BANK
-        practiceScopeValue = bank.id
+        practiceScopeValue = existingBank.id
         resetPracticeState()
         resetExam()
-        persist()
+        return
     }
+    // ── 无同名库：按原逻辑新建 ──────────────────────────────────────────────
+    // 库名：bookName 非空时用 bookName（书名），为空时用章节名 cleanNameFinal
+    val bankName = if (bookName.isNotBlank()) bookName else cleanNameFinal
+    val importedAssetDir = File(context.filesDir, "question_assets/import_json_${System.currentTimeMillis()}").apply { mkdirs() }
+    val bank = sanitizeBank(
+        QuizBank(
+            id = "bank_${System.currentTimeMillis()}",
+            name = bankName,
+            bookName = bookName,
+            questions = questions.map { question ->
+                val normalized = normalizeImportedQuestionAssets(question, emptyMap(), importedAssetDir)
+                // 题目 category 为空时，写入本次导入的章节名（即传入的 name）
+                if (normalized.category.isBlank()) {
+                    normalized.copy(category = cleanName)
+                } else {
+                    normalized
+                }
+            },
+            groupName = cleanGroupName
+        )
+    )
+    banks += bank
+    activeBankId = bank.id
+    markContentDirty(KEY_BANKS, KEY_ACTIVE_BANK_ID)
+    markBankDirty(bank.id)
+    practiceScopeType = PRACTICE_SCOPE_BANK
+    practiceScopeValue = bank.id
+    resetPracticeState()
+    resetExam()
+    persist()
+}
 
     fun appendQuestionsToBank(context: Context, bankId: String, newQuestions: List<Question>): Boolean {
         appContext = context.applicationContext
