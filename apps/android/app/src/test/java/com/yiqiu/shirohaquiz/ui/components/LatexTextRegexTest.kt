@@ -17,21 +17,21 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_CMD_PATTERN compiles`() {
-        val p = LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN
+        val p = BARE_LATEX_CMD_PATTERN
         println("PATTERN CMD: |$p|")
         Pattern.compile(p)
     }
 
     @Test
     fun `BARE_SUBSCRIPT_PATTERN compiles`() {
-        val p = LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN
+        val p = BARE_SUBSCRIPT_PATTERN
         println("PATTERN SUB: |$p|")
         Pattern.compile(p)
     }
 
     @Test
     fun `BARE_LATEX_MULTI_PATTERN compiles`() {
-        val p = LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN
+        val p = BARE_LATEX_MULTI_PATTERN
         println("PATTERN MULTI: |$p|")
         Pattern.compile(p)
     }
@@ -39,9 +39,9 @@ class LatexTextRegexTest {
     @Test
     fun `diagnose all patterns`() {
         val patterns = mapOf(
-            "CMD" to LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN,
-            "SUB" to LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN,
-            "MULTI" to LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN
+            "CMD" to BARE_LATEX_CMD_PATTERN,
+            "SUB" to BARE_SUBSCRIPT_PATTERN,
+            "MULTI" to BARE_LATEX_MULTI_PATTERN
         )
         for ((name, p) in patterns) {
             println("DIAG $name: |$p|")
@@ -57,7 +57,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_MULTI matches multi-brace commands`() {
-        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN)
+        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN)
         
         // Should match \mathrm{H}_{1}
         assertTrue("Should match \\mathrm{H}_{1}", 
@@ -90,7 +90,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_SUBSCRIPT matches subscript patterns`() {
-        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN)
+        val pattern = Pattern.compile(BARE_SUBSCRIPT_PATTERN)
         
         // Should match H_{1}
         assertTrue("Should match H_{1}", pattern.matcher("H_{1}").find())
@@ -113,7 +113,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_CMD matches LaTeX commands`() {
-        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN)
+        val pattern = Pattern.compile(BARE_LATEX_CMD_PATTERN)
         
         // Should match \mathrm
         assertTrue("Should match \\mathrm", pattern.matcher("\\mathrm").find())
@@ -136,7 +136,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_SUBSCRIPT does not match plain text`() {
-        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_SUBSCRIPT_PATTERN)
+        val pattern = Pattern.compile(BARE_SUBSCRIPT_PATTERN)
         
         // Should not match plain text without subscript
         assertFalse("Should not match plain text", pattern.matcher("激动组胺 受体").find())
@@ -147,7 +147,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_MULTI does not match plain text`() {
-        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_MULTI_PATTERN)
+        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN)
         
         // Should not match plain text without LaTeX commands
         assertFalse("Should not match plain text", pattern.matcher("激动组胺 受体").find())
@@ -158,7 +158,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_CMD does not match plain text`() {
-        val pattern = Pattern.compile(LatexTextRegexTestConstants.BARE_LATEX_CMD_PATTERN)
+        val pattern = Pattern.compile(BARE_LATEX_CMD_PATTERN)
         
         // Should not match plain text
         assertFalse("Should not match plain text", pattern.matcher("Hello World").find())
@@ -169,8 +169,3 @@ class LatexTextRegexTest {
  * Pattern constants from LatexText.kt - MUST be kept in sync
  * If LatexText.kt patterns change, update these constants and run tests to verify
  */
-object LatexTextRegexTestConstants {
-    const val BARE_LATEX_CMD_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)\b"""
-    const val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\\s*[_^]\{[^}]+\})+"""
-    const val BARE_LATEX_MULTI_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)(?:\\s*\{[^}]+\})+(?:\\s*[_^]\{[^}]+\})*"""
-}
