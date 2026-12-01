@@ -91,6 +91,11 @@ jobs:
           mkdir -p app
           printf '%s' "$KS_B64" | base64 -d > app/debug.keystore
           ls -l app/debug.keystore
+
+      - name: Verify debug keystore
+        run: |
+          keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey
+
       - name: Build native debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleNativeDebug
 
@@ -135,6 +140,10 @@ jobs:
           mkdir -p app
           printf '%s' "$KS_B64" | base64 -d > app/debug.keystore
           ls -l app/debug.keystore
+
+      - name: Verify debug keystore
+        run: |
+          keytool -list -keystore app/debug.keystore -storepass android -alias androiddebugkey
 
       - name: Build native release APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleNativeRelease
