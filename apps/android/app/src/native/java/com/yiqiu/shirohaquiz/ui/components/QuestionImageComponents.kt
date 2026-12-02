@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,7 +47,7 @@ import kotlin.math.roundToInt
 fun QuestionImagesBlock(
     images: List<QuestionImage>,
     modifier: Modifier = Modifier,
-    maxPreviewHeight: Dp = 320.dp,
+    maxPreviewHeight: Dp = 480.dp,
     showMeta: Boolean = true
 ) {
     if (images.isEmpty()) return
@@ -83,7 +85,7 @@ private fun QuestionImagePreview(
         color = Color.White.copy(alpha = 0.82f),
         border = androidx.compose.foundation.BorderStroke(1.dp, ShirohaColors.LineStrong)
     ) {
-        Column(Modifier.padding(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
             if (bitmap == null) {
                 Box(
                     modifier = Modifier
@@ -107,23 +109,26 @@ private fun QuestionImagePreview(
                     }
                 }
             } else {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = image.sourceName.ifBlank { "题目图片" },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = maxPreviewHeight)
-                        .shirohaNoRippleClickable { expanded = true },
-                    contentScale = ContentScale.Fit
-                )
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val availableWidth = maxWidth
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = image.sourceName.ifBlank { "题目图片" },
+                        modifier = Modifier
+                            .width(availableWidth)
+                            .heightIn(max = maxPreviewHeight)
+                            .shirohaNoRippleClickable { expanded = true },
+                        contentScale = ContentScale.Fit
+                    )
+                }
             }
 
             if (showMeta) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = imageMetaText(image),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     fontWeight = FontWeight.Medium
                 )
             }
