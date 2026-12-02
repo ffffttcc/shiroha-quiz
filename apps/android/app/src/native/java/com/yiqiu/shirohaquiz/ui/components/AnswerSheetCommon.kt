@@ -331,7 +331,7 @@ internal fun reservedActionChip(label: String, logTag: String, onClick: (() -> U
     if (onClick != null) {
         clickHandler = onClick
     } else {
-        clickHandler = { android.util.Log.d("$logTag not implemented"); Unit }
+        clickHandler = { android.util.Log.d("AnswerSheetCommon", "$logTag not implemented") }
     }
     Surface(
         modifier = Modifier
