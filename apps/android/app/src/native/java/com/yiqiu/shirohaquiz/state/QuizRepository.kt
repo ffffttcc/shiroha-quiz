@@ -42,6 +42,10 @@ import java.text.Normalizer
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import kotlin.io.Charsets
+import kotlin.io.writeText
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -3278,10 +3282,74 @@ object QuizRepository {
     internal fun filterAnswerSheetWrongOnly(entries: List<PracticeAnswerSheetEntry>): List<PracticeAnswerSheetEntry> =
         entries.filter { it.status == PracticeAnswerSheetStatus.INCORRECT }
 
-    /** 预留接口：导出错题（当前未实现，仅占位）。 */
+    /** 导出错题：把当前会话答错的题导出为 Markdown 文件。 */
     internal fun exportWrongQuestions(format: ExportFormat = ExportFormat.JSON, scope: WrongBookScope = WrongBookScope.ALL_BANKS): String {
-        android.util.Log.d("T1-reserved", "exportWrongQuestions not implemented format=$format scope=$scope")
-        return ""
+        val context = appContext ?: return "未获取到应用上下文"
+
+        // 筛选当前会话答错的题（correct == false）
+        val wrongResults = practiceAnswerResults.values
+            .filter { !it.correct }
+            .map { it.question to it.userAnswer }
+            .distinctBy { it.first.id }
+
+        if (wrongResults.isEmpty()) {
+            return "本局暂无错题"
+        }
+
+        // 题库名
+        val bank = activeBank()
+        val bankName = bank?.name ?: "未命名题库"
+        val safeBankName = bankName.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+
+        // 文件名：错题_<题库名>_<yyyyMMdd_HHmm>.md
+        val now = LocalDateTime.now()
+        val dateStr = now.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm"))
+        val fileName = "错题_${safeBankName}_${dateStr}.md"
+
+        // 落盘位置：App 私有外部目录 /sdcard/Android/data/<pkg>/files/exports/
+        val exportsDir = context.getExternalFilesDir(null)?.let { File(it, "exports") } ?: return "无法获取存储目录"
+        exportsDir.mkdirs()
+        val file = File(exportsDir, fileName)
+
+        // 构建 Markdown 内容
+        val sb = StringBuilder()
+        sb.append("# 错题导出\n\n")
+        sb.append("题库：$bankName\n")
+        sb.append("导出时间：${now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}\n")
+        sb.append("错题数：${wrongResults.size}\n\n")
+
+        wrongResults.forEachIndexed { index, (question, userAnswer) ->
+            // 题号：判断题显示「判断第 N 题」
+            val questionLabel = if (question.type == QuestionType.JUDGE) "判断第 ${question.number} 题" else "第 ${question.number} 题"
+            sb.append("## $questionLabel\n\n")
+            sb.append("**题型：** ${question.type.name}\n\n")
+            sb.append("**题目：** ${question.question}\n\n")
+
+            if (question.options.isNotEmpty()) {
+                sb.append("**选项：**\n")
+                question.options.forEach { opt ->
+                    val mark = if (question.answer.contains(opt.key)) " （正确答案）" else ""
+                    sb.append("- ${opt.key}. ${opt.text}${mark}\n")
+                }
+                sb.append("\n")
+            }
+
+            sb.append("**正确答案：** ${question.answer.joinToString(",")}\n\n")
+            sb.append("**你的答案：** ${if (userAnswer.isEmpty()) "未作答" else userAnswer.joinToString(",")}\n\n")
+            sb.append("**解析：** ${question.analysis.ifBlank { "暂无解析" }}\n\n")
+
+            // 每两题之间空一行（除了最后一题）
+            if (index < wrongResults.size - 1) {
+                sb.append("\n")
+            }
+        }
+
+        try {
+            file.writeText(sb.toString(), Charsets.UTF_8)
+            return file.absolutePath
+        } catch (e: IOException) {
+            return "导出失败：${e.message}"
+        }
     }
 
     /** 预留接口：按章节统计（当前未实现，仅占位）。 */

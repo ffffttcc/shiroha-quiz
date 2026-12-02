@@ -159,7 +159,14 @@ internal fun PracticeAnswerSheetDialog(
                             maxLines = 1
                         )
                     }
-                    reservedActionChip("导出错题", "exportWrongQuestions")
+                    reservedActionChip("导出错题", "exportWrongQuestions") {
+                        val result = QuizRepository.exportWrongQuestions()
+                        if (result.startsWith("/")) {
+                            Toast.makeText(dialogContext, "已导出：$result", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(dialogContext, result, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     reservedActionChip("按章节统计", "getChapterStatistics")
                 }
                 LazyVerticalGrid(
