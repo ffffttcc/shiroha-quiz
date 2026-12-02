@@ -327,17 +327,11 @@ internal fun Modifier.practiceNoRipplePillClick(
 
 @Composable
 internal fun reservedActionChip(label: String, logTag: String, onClick: (() -> Unit)? = null) {
-    val clickHandler: () -> Unit
-    if (onClick == null) {
-        clickHandler = { android.util.Log.d("$logTag not implemented"); Unit }
-    } else {
-        clickHandler = onClick
-    }
     Surface(
         modifier = Modifier
             .shirohaNoRippleClickable(
-                onClick != null,
-                clickHandler
+                enabled = true,
+                onClick = { if (onClick != null) { onClick() } else { android.util.Log.d("$logTag not implemented") } }
             ),
         shape = RoundedCornerShape(ShirohaRadius.Pill),
         color = ShirohaColors.CardMuted,
