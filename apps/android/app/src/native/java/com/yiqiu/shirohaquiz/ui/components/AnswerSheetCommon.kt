@@ -133,7 +133,7 @@ internal fun PracticeAnswerSheetDialog(
                     reservedActionChip("错题重练", "startWrongQuestionRetry")
                     Surface(
                         modifier = Modifier
-                            .shirohaNoRipplePillClick(enabled = true, onClick = { showWrongOnly = !showWrongOnly }),
+                            .shirohaNoRippleClickable(enabled = true, onClick = { showWrongOnly = !showWrongOnly }),
                         shape = RoundedCornerShape(ShirohaRadius.Pill),
                         color = onlyWrongBg,
                         border = BorderStroke(ShirohaDimens.Hairline, onlyWrongBorder)
