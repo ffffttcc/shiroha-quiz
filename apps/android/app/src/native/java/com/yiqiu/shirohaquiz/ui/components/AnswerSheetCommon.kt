@@ -51,7 +51,8 @@ internal data class PracticeAnswerSheetEntry(
     val number: Int,
     val current: Boolean,
     val status: PracticeAnswerSheetStatus,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val displayLabel: String = "第 $number 题"
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -243,7 +244,7 @@ internal fun PracticeAnswerSheetNumberChip(
         PracticeAnswerSheetStatus.LOCKED -> "暂不可跳转"
     }
     val description = buildString {
-        append("第 ${entry.number} 题，")
+        append("${entry.displayLabel}，")
         if (entry.current) append("当前题，")
         append(stateLabel)
     }
@@ -259,7 +260,7 @@ internal fun PracticeAnswerSheetNumberChip(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
-                text = entry.number.toString(),
+                text = entry.displayLabel,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = textColor,
