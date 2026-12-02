@@ -5601,8 +5601,9 @@ object QuizRepository {
         }
         snapshot.drafts.forEach { (key, draft) -> practiceDraftAnswers[key] = draft }
 
-        // 续做也按题型稳定排序，与 startPracticeSession 保持一致；分组练习不动，避免打乱批次边界
-        if (practiceBatchGroupSize <= 1 && practiceQuestions.size == practiceQuestionSessionKeys.size) {
+        // 即时反馈+顺序模式必须重排；分组练习不动，避免打乱批次边界
+        val isBatchPractice = practiceMode == PRACTICE_MODE_BATCH
+        if (!isBatchPractice && practiceQuestions.size == practiceQuestionSessionKeys.size) {
             val restoreKey = practiceQuestionSessionKeys.getOrNull(practiceIndex)
             val pairs = practiceQuestions.zip(practiceQuestionSessionKeys)
                 .sortedBy { QUESTION_TYPE_RANK[it.first.type] ?: 9 }
