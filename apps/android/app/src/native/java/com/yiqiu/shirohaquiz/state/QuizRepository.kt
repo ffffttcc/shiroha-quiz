@@ -3216,10 +3216,62 @@ object QuizRepository {
         return evaluateQuestion(question, answer).correct
     }
 
-    /** 预留接口：错题重练（当前未实现，仅占位）。 */
-    internal fun startWrongQuestionRetry(scope: WrongBookScope = WrongBookScope.CURRENT_BANK): Boolean {
-        android.util.Log.d("T1-reserved", "startWrongQuestionRetry not implemented scope=$scope")
-        return false
+    /** 错题重练：从当前会话筛出答错题（practiceAnswerResults 中 correct=false），用其开一局新会话；原会话进度做快照保留。 */
+    internal fun startWrongQuestionRetry(): Boolean {
+        val wrongQuestions = practiceAnswerResults.values
+            .filter { !it.correct }
+            .map { it.question }
+            .distinctBy { it.id }
+        if (wrongQuestions.isEmpty()) {
+            android.util.Log.d("T1-reserved", "startWrongQuestionRetry: no wrong questions")
+            return false
+        }
+        // 原会话进度快照保留（当前版本无 UI 入口自动恢复；快照供 restorePreviousPracticeSession 使用）
+        _retainedPracticeSession = RetainedPracticeSession(
+            questions = practiceQuestions.toList(),
+            index = practiceIndex,
+            answers = practiceAnswerResults.toMap(),
+            drafts = practiceDraftAnswers.toMap(),
+            sessionResults = practiceSessionResults.toMap(),
+            keys = practiceQuestionSessionKeys.toList(),
+            bankIds = practiceQuestionBankIds.toMap()
+        )
+        return startPracticeSession(
+            questionCount = wrongQuestions.size,
+            allowedTypes = wrongQuestions.map { it.type }.toSet(),
+            sourceQuestions = wrongQuestions,
+            sourceLabel = "错题重练",
+            randomize = true,
+            practiceMode = PRACTICE_MODE_INSTANT
+        )
+    }
+
+    /** 错题重练前会话的快照（保留原会话进度，供后续恢复入口使用）。 */
+    private data class RetainedPracticeSession(
+        val questions: List<Question>,
+        val index: Int,
+        val answers: Map<String, StudyQuestionResult>,
+        val drafts: Map<String, String>,
+        val sessionResults: Map<String, Boolean>,
+        val keys: List<String>,
+        val bankIds: Map<String, String>
+    )
+
+    private var _retainedPracticeSession: RetainedPracticeSession? = null
+
+    /** 将错题重练前的会话快照恢复为当前会话（当前版本无 UI 入口自动恢复，由后续迭代接入）。 */
+    internal fun restorePreviousPracticeSession(): Boolean {
+        _retainedPracticeSession?.let { snap ->
+            practiceQuestions = snap.questions.toMutableList()
+            practiceIndex = snap.index
+            practiceAnswerResults.clear(); practiceAnswerResults.putAll(snap.answers)
+            practiceDraftAnswers.clear(); practiceDraftAnswers.putAll(snap.drafts)
+            practiceSessionResults.clear(); practiceSessionResults.putAll(snap.sessionResults)
+            practiceQuestionSessionKeys = snap.keys.toMutableList()
+            practiceQuestionBankIds.clear(); practiceQuestionBankIds.putAll(snap.bankIds)
+            _retainedPracticeSession = null
+            return true
+        } ?: run { return false }
     }
 
     /** 预留接口：只看错题条目筛选。 */

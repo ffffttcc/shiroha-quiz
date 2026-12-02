@@ -33,9 +33,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import android.util.Log
+import android.widget.Toast
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaColors
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaDimens
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaRadius
@@ -133,7 +135,13 @@ internal fun PracticeAnswerSheetDialog(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    reservedActionChip("错题重练", "startWrongQuestionRetry")
+                    reservedActionChip("错题重练", "startWrongQuestionRetry") {
+                        val context = LocalContext.current
+                        val started = QuizRepository.startWrongQuestionRetry()
+                        if (!started) {
+                            Toast.makeText(context, "本局暂无错题", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     Surface(
                         modifier = Modifier
                             .shirohaNoRippleClickable(enabled = true, onClick = { showWrongOnly = !showWrongOnly }),
@@ -317,12 +325,13 @@ internal fun Modifier.practiceNoRipplePillClick(
 }
 
 @Composable
-internal fun reservedActionChip(label: String, logTag: String) {
+internal fun reservedActionChip(label: String, logTag: String, onClick: (() -> Unit)? = null) {
     Surface(
         modifier = Modifier
-            .shirohaNoRippleClickable(enabled = false, onClick = {
-                android.util.Log.d("T1-reserved", "$logTag not implemented")
-            }),
+            .shirohaNoRippleClickable(
+                enabled = onClick != null,
+                onClick = onClick ?: { android.util.Log.d("T1-reserved", "$logTag not implemented") }
+            ),
         shape = RoundedCornerShape(ShirohaRadius.Pill),
         color = ShirohaColors.CardMuted,
         border = BorderStroke(ShirohaDimens.Hairline, ShirohaColors.LineSoft)
