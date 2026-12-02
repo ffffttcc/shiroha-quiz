@@ -3251,7 +3251,7 @@ object QuizRepository {
         val questions: List<Question>,
         val index: Int,
         val answers: Map<String, StudyQuestionResult>,
-        val drafts: Map<String, String>,
+        val drafts: Map<String, List<String>>,
         val sessionResults: Map<String, Boolean>,
         val keys: List<String>,
         val bankIds: Map<String, String>
