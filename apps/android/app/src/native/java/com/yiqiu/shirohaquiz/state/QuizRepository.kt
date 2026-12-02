@@ -35,6 +35,7 @@ import org.json.JSONTokener
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileWriter
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -42,10 +43,9 @@ import java.text.Normalizer
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import kotlin.io.Charsets
-import kotlin.io.writeText
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -3302,8 +3302,8 @@ object QuizRepository {
         val safeBankName = bankName.replace(Regex("[\\\\/:*?\"<>|]"), "_")
 
         // 文件名：错题_<题库名>_<yyyyMMdd_HHmm>.md
-        val now = LocalDateTime.now()
-        val dateStr = now.format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmm"))
+        val now = Date()
+        val dateStr = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(now)
         val fileName = "错题_${safeBankName}_${dateStr}.md"
 
         // 落盘位置：App 私有外部目录 /sdcard/Android/data/<pkg>/files/exports/
@@ -3315,7 +3315,7 @@ object QuizRepository {
         val sb = StringBuilder()
         sb.append("# 错题导出\n\n")
         sb.append("题库：$bankName\n")
-        sb.append("导出时间：${now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}\n")
+        sb.append("导出时间：${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(now)}\n")
         sb.append("错题数：${wrongResults.size}\n\n")
 
         wrongResults.forEachIndexed { index, (question, userAnswer) ->
@@ -3345,7 +3345,9 @@ object QuizRepository {
         }
 
         try {
-            file.writeText(sb.toString(), Charsets.UTF_8)
+            FileWriter(file).use { fw ->
+                fw.write(sb.toString())
+            }
             return file.absolutePath
         } catch (e: IOException) {
             return "导出失败：${e.message}"
