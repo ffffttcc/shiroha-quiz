@@ -1,6 +1,8 @@
 package com.yiqiu.shirohaquiz.ui.components
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +73,9 @@ private fun QuestionImagePreview(
 ) {
     var expanded by remember(image.localPath) { mutableStateOf(false) }
     val bitmap = remember(image.localPath) {
-        BitmapFactory.decodeFile(image.localPath)?.asImageBitmap()
+        BitmapFactory.decodeFile(image.localPath)
+            ?.let { decoded -> decoded.trimWhiteBorders() ?: decoded }
+            ?.asImageBitmap()
     }
 
     Surface(
@@ -165,4 +169,43 @@ private fun formatBytes(bytes: Long): String {
     if (kb < 1024) return "${kb.roundToInt()}KB"
     val mb = kb / 1024.0
     return "${String.format("%.1f", mb)}MB"
+}
+
+/** 裁掉四周空白边，保留 8px 内边距；省宽度 ≤10%、全白/全透明时返回 null（走原图）。 */
+private fun Bitmap.trimWhiteBorders(): Bitmap? {
+    val w = width
+    val h = height
+    if (w <= 0 || h <= 0) return null
+    val isBackground = { c: Int ->
+        Color.alpha(c) < 16 ||
+            (Color.red(c) >= 240 && Color.green(c) >= 240 && Color.blue(c) >= 240)
+    }
+    // 粗扫：最多约 400 步，避免大图在主线程逐像素卡顿
+    val step = maxOf(1, minOf(w, h) / 400)
+    var left = w; var right = -1; var top = h; var bottom = -1
+    var y = 0
+    while (y < h) {
+        var x = 0
+        while (x < w) {
+            if (!isBackground(getPixel(x, y))) {
+                if (x < left) left = x
+                if (x > right) right = x
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+            }
+            x += step
+        }
+        y += step
+    }
+    if (right < 0) return null
+    val pad = 8
+    val cropLeft = maxOf(0, left - pad)
+    val cropTop = maxOf(0, top - pad)
+    val cropRight = minOf(w - 1, right + pad)
+    val cropBottom = minOf(h - 1, bottom + pad)
+    val cropW = cropRight - cropLeft + 1
+    val cropH = cropBottom - cropTop + 1
+    if (cropW <= 0 || cropH <= 0) return null
+    if ((w - cropW).toFloat() / w <= 0.10f && (h - cropH).toFloat() / h <= 0.10f) return null
+    return runCatching { Bitmap.createBitmap(this, cropLeft, cropTop, cropW, cropH) }.getOrNull()
 }
