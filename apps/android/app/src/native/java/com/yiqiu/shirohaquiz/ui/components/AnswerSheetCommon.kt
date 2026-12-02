@@ -82,6 +82,7 @@ internal fun PracticeAnswerSheetDialog(
     val incorrectCount = entries.count { it.status == PracticeAnswerSheetStatus.INCORRECT }
     val pendingCount = entries.count { it.status == PracticeAnswerSheetStatus.PENDING_REVIEW }
     val lockedCount = entries.count { it.status == PracticeAnswerSheetStatus.LOCKED }
+    val dialogContext = LocalContext.current
     var showWrongOnly by remember { mutableStateOf(false) }
     val entriesForDisplay = if (showWrongOnly) entries.filter { it.status == PracticeAnswerSheetStatus.INCORRECT } else entries
     val onlyWrongBg = if (showWrongOnly) ShirohaColors.BrandPrimarySoft else ShirohaColors.CardMuted
@@ -137,10 +138,9 @@ internal fun PracticeAnswerSheetDialog(
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     reservedActionChip("错题重练", "startWrongQuestionRetry") {
-                        val context = LocalContext.current
                         val started = QuizRepository.startWrongQuestionRetry()
                         if (!started) {
-                            Toast.makeText(context, "本局暂无错题", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(dialogContext, "本局暂无错题", Toast.LENGTH_SHORT).show()
                         }
                     }
                     Surface(
