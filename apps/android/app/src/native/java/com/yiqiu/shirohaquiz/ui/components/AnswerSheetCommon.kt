@@ -76,6 +76,11 @@ internal fun PracticeAnswerSheetDialog(
     val incorrectCount = entries.count { it.status == PracticeAnswerSheetStatus.INCORRECT }
     val pendingCount = entries.count { it.status == PracticeAnswerSheetStatus.PENDING_REVIEW }
     val lockedCount = entries.count { it.status == PracticeAnswerSheetStatus.LOCKED }
+    var showWrongOnly by remember { mutableStateOf(false) }
+    val entriesForDisplay = if (showWrongOnly) entries.filter { it.status == PracticeAnswerSheetStatus.INCORRECT } else entries
+    val onlyWrongBg = if (showWrongOnly) ShirohaColors.BrandPrimarySoft else ShirohaColors.CardMuted
+    val onlyWrongBorder = if (showWrongOnly) ShirohaColors.LineSelected else ShirohaColors.LineSoft
+    val onlyWrongTextColor = if (showWrongOnly) MaterialTheme.colorScheme.primary else ShirohaColors.TextTertiary
     val title = when {
         batchBeforeSubmit -> "第 $batchGroupNumber / $batchGroupCount 组答题卡"
         batchSubmitted -> "第 $batchGroupNumber / $batchGroupCount 组复盘答题卡"
@@ -120,13 +125,28 @@ internal fun PracticeAnswerSheetDialog(
                         PracticeAnswerSheetLegendChip(text = "锁定", status = PracticeAnswerSheetStatus.LOCKED)
                     }
                 }
-                // 预留功能：四个置灰图标，功能未实现，点击仅打日志
+                // 「只看错题」已实现为开关，其余三个预留功能保持置灰
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     reservedActionChip("错题重练", "startWrongQuestionRetry")
-                    reservedActionChip("只看错题", "filterAnswerSheetWrongOnly")
+                    Surface(
+                        modifier = Modifier
+                            .shirohaNoRipplePillClick(enabled = true, onClick = { showWrongOnly = !showWrongOnly }),
+                        shape = RoundedCornerShape(ShirohaRadius.Pill),
+                        color = onlyWrongBg,
+                        border = BorderStroke(ShirohaDimens.Hairline, onlyWrongBorder)
+                    ) {
+                        Text(
+                            text = if (showWrongOnly) "只看错题 ✔" else "只看错题",
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = onlyWrongTextColor,
+                            maxLines = 1
+                        )
+                    }
                     reservedActionChip("导出错题", "exportWrongQuestions")
                     reservedActionChip("按章节统计", "getChapterStatistics")
                 }
@@ -138,13 +158,20 @@ internal fun PracticeAnswerSheetDialog(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(entries, key = { it.index }) { entry ->
+                    items(entriesForDisplay, key = { it.index }) { entry ->
                         PracticeAnswerSheetNumberChip(
                             entry = entry,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { onJump(entry.index) }
                         )
                     }
+                }
+                if (showWrongOnly && entriesForDisplay.isEmpty()) {
+                    Text(
+                        text = "本局暂无错题",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ShirohaColors.TextSecondary
+                    )
                 }
                 if (lockedCount > 0) {
                     Text(
