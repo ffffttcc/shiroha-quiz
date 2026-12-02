@@ -385,8 +385,9 @@ fun PracticeScreen(
         practiceCorrectCount
     }
     val compactBatchAccuracy = if (compactBatchScoredAnswered == 0) 0 else compactBatchCorrect * 100 / compactBatchScoredAnswered
+    val currentQuestionForProgress = practiceQuestions.getOrNull(QuizRepository.practiceIndex)
     val compactProgressText = when {
-        isReciteMode -> "${(QuizRepository.practiceIndex + 1).coerceIn(1, practiceQuestions.size.coerceAtLeast(1))}/${practiceQuestions.size.coerceAtLeast(1)}"
+        isReciteMode -> "第 ${if (currentQuestionForProgress?.type == QuestionType.JUDGE) "判断" else ""}${(QuizRepository.practiceIndex + 1).coerceIn(1, practiceQuestions.size.coerceAtLeast(1))}/${practiceQuestions.size.coerceAtLeast(1)}"
         compactBatchBeforeSubmit -> "${QuizRepository.practiceDraftAnsweredCount()}/${QuizRepository.practiceCurrentBatchTotal().coerceAtLeast(1)}"
         compactIsBatchPractice -> "$compactBatchAccuracy%"
         else -> "$practiceAccuracy%"
@@ -495,7 +496,7 @@ fun PracticeScreen(
                         horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)
                     ) {
                         Text(
-                            text = "已恢复上次进度 · 第 ${QuizRepository.practiceIndex + 1}/${QuizRepository.practiceQuestions.size} 题",
+                            text = "已恢复上次进度 · 第 ${if (QuizRepository.practiceQuestions.getOrNull(QuizRepository.practiceIndex)?.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex + 1}/${QuizRepository.practiceQuestions.size} 题",
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -1267,7 +1268,7 @@ fun PracticeScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     CompactPracticeChip(
-                        if (isBatchPractice) "第 $batchGroupNumber 组 · ${QuizRepository.practiceIndex - batchGroupStart + 1} / $batchGroupTotal 题" else "第 ${QuizRepository.practiceIndex + 1} / ${practiceQuestions.size} 题",
+                        if (isBatchPractice) "第 $batchGroupNumber 组 · ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex - batchGroupStart + 1} / $batchGroupTotal 题" else "第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex + 1} / ${practiceQuestions.size} 题",
                         selected = true
                     )
                     CompactPracticeChip(typeLabel(question.type))
@@ -1290,9 +1291,9 @@ fun PracticeScreen(
             Spacer(Modifier.height(12.dp))
             val questionRawText = QuizRepository.displayQuestionText(question)
             val questionProgressText = if (isBatchPractice) {
-                "第 $batchGroupNumber 组，第 ${QuizRepository.practiceIndex - batchGroupStart + 1} / $batchGroupTotal 题"
+                "第 $batchGroupNumber 组，第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex - batchGroupStart + 1} / $batchGroupTotal 题"
             } else {
-                "第 ${QuizRepository.practiceIndex + 1} / ${practiceQuestions.size} 题"
+                "第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex + 1} / ${practiceQuestions.size} 题"
             }
             LatexTextOrFallback(
                 text = questionRawText,
@@ -1908,7 +1909,7 @@ fun PracticeQuickEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatusChip("第 ${question.number.ifBlank { "-" }} 题")
+                StatusChip("第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${question.number.ifBlank { "-" }} 题")
                 StatusChip(typeLabel(question.type))
                 StatusChip("保留题型")
             }
