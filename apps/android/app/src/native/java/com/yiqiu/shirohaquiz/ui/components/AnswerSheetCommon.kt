@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,6 +86,8 @@ internal fun PracticeAnswerSheetDialog(
     val dialogContext = LocalContext.current
     var showWrongOnly by remember { mutableStateOf(false) }
     val entriesForDisplay = if (showWrongOnly) entries.filter { it.status == PracticeAnswerSheetStatus.INCORRECT } else entries
+    var showChapterStats by remember { mutableStateOf(false) }
+    var chapterStats by remember { mutableStateOf<Map<String, ChapterStat>?>(null) }
     val onlyWrongBg = if (showWrongOnly) ShirohaColors.BrandPrimarySoft else ShirohaColors.CardMuted
     val onlyWrongBorder = if (showWrongOnly) ShirohaColors.LineSelected else ShirohaColors.LineSoft
     val onlyWrongTextColor = if (showWrongOnly) MaterialTheme.colorScheme.primary else ShirohaColors.TextTertiary
@@ -107,11 +110,27 @@ internal fun PracticeAnswerSheetDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (showChapterStats) {
+                    Text(
+                        text = "本局统计",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    chapterStats?.entries?.sortedBy { it.key }?.forEach { (chapter, stat) ->
+                        Text(
+                            text = "$chapter：总${stat.total}，正确${stat.correct}，错误${stat.wrong}，正确率${stat.accuracy}%",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = { showChapterStats = false }) { Text("关闭") }
+                } else {
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -167,7 +186,11 @@ internal fun PracticeAnswerSheetDialog(
                             Toast.makeText(dialogContext, result, Toast.LENGTH_SHORT).show()
                         }
                     }
-                    reservedActionChip("按章节统计", "getChapterStatistics")
+                    reservedActionChip("按章节统计", "getChapterStatistics") {
+                        val stats = QuizRepository.getChapterStatistics()
+                        chapterStats = stats
+                        showChapterStats = true
+                    }
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),

@@ -3363,6 +3363,59 @@ object QuizRepository {
     internal enum class ExportFormat { JSON, CSV, TXT }
     internal data class ChapterStat(val chapter: String, val total: Int, val correct: Int, val wrong: Int, val unanswered: Int, val accuracy: Int)
 
+    private data class MutableChapterStat(
+        val chapter: String,
+        var total: Int = 0,
+        var correct: Int = 0,
+        var wrong: Int = 0,
+        var unanswered: Int = 0
+    ) {
+        fun toChapterStat() = ChapterStat(
+            chapter = chapter,
+            total = total,
+            correct = correct,
+            wrong = wrong,
+            unanswered = unanswered,
+            accuracy = if (total == 0) 0 else (correct * 100 / total)
+        )
+    }
+
+    /** 按章节统计：本局会话口径。
+     *  分组优先级：question.category 非空 → 用它；否则按题型（单选/多选/判断）；否则「未分类」。
+     */
+    internal fun getChapterStatistics(bankId: String? = null): Map<String, ChapterStat> {
+        if (practiceQuestions.isEmpty()) return emptyMap()
+
+        val stats = mutableMapOf<String, MutableChapterStat>()
+
+        practiceQuestions.forEachIndexed { index, question ->
+            val groupName = when {
+                question.category.isNotBlank() -> question.category
+                question.type == QuestionType.SINGLE -> "单选题"
+                question.type == QuestionType.MULTIPLE -> "多选题"
+                question.type == QuestionType.JUDGE -> "判断题"
+                else -> "未分类"
+            }
+
+            val stat = stats.getOrPut(groupName) { MutableChapterStat(groupName) }
+            stat.total++
+
+            val sessionKey = practiceQuestionSessionKeys.getOrNull(index)
+            if (sessionKey != null) {
+                val result = practiceAnswerResults[sessionKey]
+                if (result != null) {
+                    if (result.correct) stat.correct++ else stat.wrong++
+                } else {
+                    stat.unanswered++
+                }
+            } else {
+                stat.unanswered++
+            }
+        }
+
+        return stats.mapValues { it.value.toChapterStat() }
+    }
+
     fun examSummary(): ExamSummary {
         return ExamSummary(
             total = examQuestions.size,
