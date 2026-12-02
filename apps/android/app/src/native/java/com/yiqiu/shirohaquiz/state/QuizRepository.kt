@@ -5457,7 +5457,7 @@ object QuizRepository {
         }
         // 内容指纹缓存检查：若题目集未变，直接复用缓存，避免每次都新算 SHA-256
         // 判断依据：scopeKey + 题目数量 + 首末题id
-        val newContentKey = "${currentPracticeScopeKey}-${practiceQuestions.size}-${practiceQuestions.firstOrNull()?.id ?: ""}-${practiceQuestions.lastOrNull()?.id ?: ""}"
+        val newContentKey = "${currentPracticeScopeKey()}-${practiceQuestions.size}-${practiceQuestions.firstOrNull()?.id ?: ""}-${practiceQuestions.lastOrNull()?.id ?: ""}"
         val contentHash = if (cachedContentKey == newContentKey) cachedContentHash
             else {
                 val hash = computePracticeContentHash(questionsToJsonArray(practiceQuestions))
