@@ -65,6 +65,10 @@ object SectionTitleParser {
         if (sectionLikeRegex.matches(title) && nonTypeSectionKeywordRegex.containsMatchIn(title)) {
             return SectionInfo(title = title)
         }
+        // 分区标题明确标注判断题时，强制该区段为 JUDGE（如“三、判断题”“（判断题）”）；其它分区不受影响
+        if (simplified.contains("判断题") && !isExactAnswerSectionTitle(title)) {
+            return SectionInfo(title = title, forcedType = QuestionType.JUDGE)
+        }
         return null
     }
 
