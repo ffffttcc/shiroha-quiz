@@ -2,29 +2,21 @@ package com.yiqiu.shirohaquiz.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
-import android.util.Log
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.InlineTextContent
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -37,84 +29,69 @@ fun LatexText(
     modifier: Modifier = Modifier,
     heightPx: Int = 22
 ) {
+    val density = LocalDensity.current.density
+    val px = (heightPx * density).roundToInt()
     val segments = remember(text) { splitLatex(text) }
-    
-    // 保持 Plain/Formula 原始交替顺序，不再把公式前置（避免中文成句被公式冲到行首）
-    val orderedSegments = segments
-    
-    Row(
-        modifier = modifier
-            .fillMaxWidth()  // Ensure row takes full width for proper layout
-            .wrapContentWidth(Alignment.Start),  // Align content to start (left)
-        horizontalArrangement = Arrangement.Start,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        orderedSegments.forEachIndexed { idx, seg ->
-            when (seg) {
-                is Segment.Plain -> {
-                    Text(
-                        text = seg.text,
-                        fontSize = 14.sp,
-                        color = Color(0xFF1A1A2E),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)  // Allow text to take remaining space
-                    )
+
+    // 所有公式预渲染结果：key = tex 字符串，value = 渲染出的位图（失败/未完成不入表）
+    val rendered = remember { mutableStateMapOf<String, Bitmap>() }
+
+    LaunchedEffect(text, segments, renderer, density) {
+        segments.filterIsInstance<Segment.Formula>().forEach { seg ->
+            renderer?.render(seg.tex, px, AndroidColor.BLACK) { bitmap, error ->
+                if (bitmap != null && error == null) {
+                    rendered[seg.tex] = bitmap
                 }
-                is Segment.Formula -> {
-                    var bmp by remember { mutableStateOf<Bitmap?>(null) }
-                    var err by remember { mutableStateOf<String?>(null) }
-                    
-                    val density = LocalDensity.current.density
-                    LaunchedEffect(seg.tex, renderer, density) {
-                        bmp = null
-                        err = null
-                        val px = (heightPx * density).roundToInt()
-                        renderer?.render(seg.tex, px, AndroidColor.BLACK) { bitmap, error ->
-                            bmp = bitmap
-                            err = error
-                        }
-                    }
-                    
-                    if (bmp != null) {
-                        bmp?.let {
-                            Log.d("LatexTextDbg", "tex=[${seg.tex}] bmp=${it.width}x${it.height}")
-                        }
-                        val bmpNonNull = bmp!!
-                        val wDp = if (bmpNonNull.height > 0) heightPx * bmpNonNull.width / bmpNonNull.height else heightPx * 2
-                        Image(
-                            bitmap = bmpNonNull.asImageBitmap(),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .height(heightPx.dp)
-                                .width(wDp.dp)
-                                .wrapContentWidth(Alignment.Start)  // Ensure image doesn't expand beyond its width
-                        )
-                    } else if (err != null) {
-                        err?.let { Log.d("LatexTextDbg", "tex=[${seg.tex}] err=$it") }
-                        Text(
-                            text = "$${seg.tex}$$",
-                            fontSize = 14.sp,
-                            color = Color(0xFFCC0000),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    } else {
-                        Text(
-                            text = "$${seg.tex}$$",
-                            fontSize = 14.sp,
-                            color = Color(0xFF888888),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-            if (idx < orderedSegments.lastIndex) {
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
+
+    // 文字内嵌公式：Plain 段原样追加，Formula 段按原位插入 inline content 占位符，保持原顺序、不重排
+    val annotated = buildAnnotatedString {
+        segments.forEach { seg ->
+            when (seg) {
+                is Segment.Plain -> append(seg.text)
+                is Segment.Formula -> {
+                    if (rendered.containsKey(seg.tex)) {
+                        appendInlineContent(id = seg.tex, alternateText = seg.tex)
+                    } else {
+                        append("$${seg.tex}$$")
+                    }
+                }
+            }
+        }
+    }
+
+    // inlineContent map：把已渲染的位图以固定高度、按原图比例的 Placeholder 插入文字流
+    val inlineContent = buildMap {
+        segments.filterIsInstance<Segment.Formula>().forEach { seg ->
+            val bmp = rendered[seg.tex] ?: return@forEach
+            val widthDp = if (bmp.height > 0) heightPx * bmp.width / bmp.height else heightPx * 2
+            put(
+                seg.tex,
+                InlineTextContent(
+                    Placeholder(
+                        width = widthDp.dp,
+                        height = px.dp,
+                        placeholderVerticalAlign = PlaceholderVerticalAlign.Center
+                    )
+                ) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = seg.tex,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            )
+        }
+    }
+
+    Text(
+        text = annotated,
+        modifier = modifier,
+        style = TextStyle(fontSize = 14.sp, color = Color(0xFF1A1A2E)),
+        inlineContent = inlineContent
+    )
 }
 
 sealed class Segment {
@@ -183,7 +160,7 @@ internal fun splitLatex(rawText: String): List<Segment> {
     var i = 0
     val len = text.length
     val plainBuf = StringBuilder()
-    
+
     while (i < len) {
         val ch = text[i]
         if (ch == '$') {
@@ -237,11 +214,11 @@ internal fun splitLatex(rawText: String): List<Segment> {
             i++
         }
     }
-    
+
     if (plainBuf.isNotEmpty()) {
         result.add(Segment.Plain(plainBuf.toString()))
     }
-    
+
     val merged = mutableListOf<Segment>()
     for (seg in result) {
         if (seg is Segment.Plain) {
