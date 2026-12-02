@@ -1120,11 +1120,13 @@ private fun examDisplayKey(index: Int): String {
 
 
 @OptIn(ExperimentalLayoutApi::class)
+private enum class ExamCellStatus { UNANSWERED, ANSWERED, CORRECT, INCORRECT }
+
 @Composable
 private fun ExamAnswerNumberChip(
     text: String,
     current: Boolean,
-    answered: Boolean,
+    status: ExamCellStatus,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -1134,14 +1136,18 @@ private fun ExamAnswerNumberChip(
         shape = shape,
         color = when {
             current -> MaterialTheme.colorScheme.primary
-            answered -> ShirohaColors.BrandPrimarySoft
+            status == ExamCellStatus.CORRECT -> ShirohaColors.StateSuccessSoft
+            status == ExamCellStatus.INCORRECT -> ShirohaColors.StateDangerSoft
+            status == ExamCellStatus.ANSWERED -> ShirohaColors.BrandPrimarySoft
             else -> ShirohaColors.CardWhite86
         },
         border = BorderStroke(
             ShirohaDimens.Hairline,
             when {
                 current -> MaterialTheme.colorScheme.primary
-                answered -> ShirohaColors.LineSelected
+                status == ExamCellStatus.CORRECT -> ShirohaColors.StateSuccess
+                status == ExamCellStatus.INCORRECT -> ShirohaColors.StateDanger
+                status == ExamCellStatus.ANSWERED -> ShirohaColors.LineSelected
                 else -> ShirohaColors.LineStrong
             }
         )
@@ -1154,7 +1160,11 @@ private fun ExamAnswerNumberChip(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = if (current) ShirohaColors.TextOnBrand else MaterialTheme.colorScheme.onSurface,
+                color = if (current) ShirohaColors.TextOnBrand else when {
+                    status == ExamCellStatus.CORRECT -> ShirohaColors.StateSuccess
+                    status == ExamCellStatus.INCORRECT -> ShirohaColors.StateDanger
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1195,6 +1205,36 @@ private fun ExamAnswerCardDialog(
                     StatusChip("当前", selected = true)
                     StatusChip("已答")
                     StatusChip("未答")
+                    if (QuizRepository.examFinished) {
+                        Surface(
+                            shape = RoundedCornerShape(ShirohaRadius.Pill),
+                            color = ShirohaColors.StateSuccessSoft,
+                            border = BorderStroke(ShirohaDimens.Hairline, ShirohaColors.StateSuccess)
+                        ) {
+                            Text(
+                                text = "正确",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ShirohaColors.StateSuccess,
+                                maxLines = 1
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(ShirohaRadius.Pill),
+                            color = ShirohaColors.StateDangerSoft,
+                            border = BorderStroke(ShirohaDimens.Hairline, ShirohaColors.StateDanger)
+                        ) {
+                            Text(
+                                text = "错误",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ShirohaColors.StateDanger,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
@@ -1210,10 +1250,19 @@ private fun ExamAnswerCardDialog(
                     ) { index, question ->
                         val answeredQuestion = QuizRepository.isExamQuestionAnswered(question)
                         val currentQuestion = index == QuizRepository.examIndex
+                        val cellStatus = when {
+                            QuizRepository.examFinished -> {
+                                QuizRepository.examAnswerResultAt(index)?.let {
+                                    if (it) ExamCellStatus.CORRECT else ExamCellStatus.INCORRECT
+                                } ?: ExamCellStatus.UNANSWERED
+                            }
+                            answeredQuestion -> ExamCellStatus.ANSWERED
+                            else -> ExamCellStatus.UNANSWERED
+                        }
                         ExamAnswerNumberChip(
                             text = (index + 1).toString(),
                             current = currentQuestion,
-                            answered = answeredQuestion,
+                            status = cellStatus,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(36.dp),

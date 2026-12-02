@@ -3206,6 +3206,14 @@ object QuizRepository {
         result.autoScored && result.correct
     }
 
+    /** 考试每题结果：null=未作答；true=对；false=错。仅交卷后有意义。 */
+    fun examAnswerResultAt(index: Int): Boolean? {
+        val question = examQuestions.getOrNull(index) ?: return null
+        val answer = examAnswers[question.id] ?: return null
+        if (answer.isEmpty()) return null
+        return evaluateQuestion(question, answer).correct
+    }
+
     fun examSummary(): ExamSummary {
         return ExamSummary(
             total = examQuestions.size,
