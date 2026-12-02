@@ -331,7 +331,7 @@ internal fun reservedActionChip(label: String, logTag: String, onClick: (() -> U
         modifier = Modifier
             .shirohaNoRippleClickable(
                 enabled = true,
-                onClick = { if (onClick != null) { onClick() } else { android.util.Log.d("$logTag not implemented") } }
+                onClick = { if (onClick != null) { onClick() } else { android.util.Log.d("$logTag not implemented"); Unit } }
             ),
         shape = RoundedCornerShape(ShirohaRadius.Pill),
         color = ShirohaColors.CardMuted,
