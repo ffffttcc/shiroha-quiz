@@ -327,7 +327,7 @@ internal fun Modifier.practiceNoRipplePillClick(
 
 @Composable
 internal fun reservedActionChip(label: String, logTag: String, onClick: (() -> Unit)? = null) {
-    val clickHandler: () -> Unit = onClick ?: { android.util.Log.d("$logTag not implemented"); Unit }
+    val clickHandler: () -> Unit = if (onClick != null) onClick else { android.util.Log.d("$logTag not implemented"); Unit }
     Surface(
         modifier = Modifier
             .shirohaNoRippleClickable(
