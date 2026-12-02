@@ -3353,12 +3353,6 @@ object QuizRepository {
         }
     }
 
-    /** 预留接口：按章节统计（当前未实现，仅占位）。 */
-    internal fun getChapterStatistics(bankId: String? = null): Map<String, ChapterStat> {
-        android.util.Log.d("T1-reserved", "getChapterStatistics not implemented bankId=$bankId")
-        return emptyMap()
-    }
-
     internal enum class WrongBookScope { CURRENT_BANK, ALL_BANKS }
     internal enum class ExportFormat { JSON, CSV, TXT }
     internal data class ChapterStat(val chapter: String, val total: Int, val correct: Int, val wrong: Int, val unanswered: Int, val accuracy: Int)

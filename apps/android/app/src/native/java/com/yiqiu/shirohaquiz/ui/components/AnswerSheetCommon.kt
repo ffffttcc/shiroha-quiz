@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import android.util.Log
 import android.widget.Toast
 import com.yiqiu.shirohaquiz.state.QuizRepository
+import com.yiqiu.shirohaquiz.state.QuizRepository.ChapterStat
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaColors
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaDimens
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaRadius
@@ -109,8 +110,8 @@ internal fun PracticeAnswerSheetDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (showChapterStats) {
+            if (showChapterStats) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "本局统计",
                         style = MaterialTheme.typography.bodyMedium,
@@ -125,102 +126,105 @@ internal fun PracticeAnswerSheetDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                     TextButton(onClick = { showChapterStats = false }) { Text("关闭") }
-                } else {
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    PracticeAnswerSheetLegendChip(text = "当前", current = true)
-                    if (batchBeforeSubmit) {
-                        PracticeAnswerSheetLegendChip(text = "已答", status = PracticeAnswerSheetStatus.ANSWERED)
-                        PracticeAnswerSheetLegendChip(text = "未答", status = PracticeAnswerSheetStatus.UNANSWERED)
-                    } else {
-                        PracticeAnswerSheetLegendChip(text = "正确", status = PracticeAnswerSheetStatus.CORRECT)
-                        PracticeAnswerSheetLegendChip(text = "错误", status = PracticeAnswerSheetStatus.INCORRECT)
-                        if (pendingCount > 0) {
-                            PracticeAnswerSheetLegendChip(text = "待自评", status = PracticeAnswerSheetStatus.PENDING_REVIEW)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        PracticeAnswerSheetLegendChip(text = "当前", current = true)
+                        if (batchBeforeSubmit) {
+                            PracticeAnswerSheetLegendChip(text = "已答", status = PracticeAnswerSheetStatus.ANSWERED)
+                            PracticeAnswerSheetLegendChip(text = "未答", status = PracticeAnswerSheetStatus.UNANSWERED)
+                        } else {
+                            PracticeAnswerSheetLegendChip(text = "正确", status = PracticeAnswerSheetStatus.CORRECT)
+                            PracticeAnswerSheetLegendChip(text = "错误", status = PracticeAnswerSheetStatus.INCORRECT)
+                            if (pendingCount > 0) {
+                                PracticeAnswerSheetLegendChip(text = "待自评", status = PracticeAnswerSheetStatus.PENDING_REVIEW)
+                            }
+                            PracticeAnswerSheetLegendChip(text = "未答", status = PracticeAnswerSheetStatus.UNANSWERED)
                         }
-                        PracticeAnswerSheetLegendChip(text = "未答", status = PracticeAnswerSheetStatus.UNANSWERED)
+                        if (lockedCount > 0) {
+                            PracticeAnswerSheetLegendChip(text = "锁定", status = PracticeAnswerSheetStatus.LOCKED)
+                        }
+                    }
+                    // 「只看错题」已实现为开关，其余三个预留功能保持置灰
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        reservedActionChip("错题重练", "startWrongQuestionRetry") {
+                            val started = QuizRepository.startWrongQuestionRetry()
+                            if (!started) {
+                                Toast.makeText(dialogContext, "本局暂无错题", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .shirohaNoRippleClickable(enabled = true, onClick = { showWrongOnly = !showWrongOnly }),
+                            shape = RoundedCornerShape(ShirohaRadius.Pill),
+                            color = onlyWrongBg,
+                            border = BorderStroke(ShirohaDimens.Hairline, onlyWrongBorder)
+                        ) {
+                            Text(
+                                text = if (showWrongOnly) "只看错题 ✔" else "只看错题",
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = onlyWrongTextColor,
+                                maxLines = 1
+                            )
+                        }
+                        reservedActionChip("导出错题", "exportWrongQuestions") {
+                            val result = QuizRepository.exportWrongQuestions()
+                            if (result.startsWith("/")) {
+                                Toast.makeText(dialogContext, "已导出：$result", Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(dialogContext, result, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        reservedActionChip("按章节统计", "getChapterStatistics") {
+                            val stats = QuizRepository.getChapterStatistics()
+                            chapterStats = stats
+                            showChapterStats = true
+                        }
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(5),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(entriesForDisplay, key = { it.index }) { entry ->
+                            PracticeAnswerSheetNumberChip(
+                                entry = entry,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onJump(entry.index) }
+                            )
+                        }
+                    }
+                    if (showWrongOnly && entriesForDisplay.isEmpty()) {
+                        Text(
+                            text = "本局暂无错题",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ShirohaColors.TextSecondary
+                        )
                     }
                     if (lockedCount > 0) {
-                        PracticeAnswerSheetLegendChip(text = "锁定", status = PracticeAnswerSheetStatus.LOCKED)
-                    }
-                }
-                // 「只看错题」已实现为开关，其余三个预留功能保持置灰
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    reservedActionChip("错题重练", "startWrongQuestionRetry") {
-                        val started = QuizRepository.startWrongQuestionRetry()
-                        if (!started) {
-                            Toast.makeText(dialogContext, "本局暂无错题", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier
-                            .shirohaNoRippleClickable(enabled = true, onClick = { showWrongOnly = !showWrongOnly }),
-                        shape = RoundedCornerShape(ShirohaRadius.Pill),
-                        color = onlyWrongBg,
-                        border = BorderStroke(ShirohaDimens.Hairline, onlyWrongBorder)
-                    ) {
                         Text(
-                            text = if (showWrongOnly) "只看错题 ✔" else "只看错题",
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            text = "已开启顺序练习限制，灰色题号暂不可跳转。",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onlyWrongTextColor,
-                            maxLines = 1
+                            color = ShirohaColors.TextSecondary
                         )
                     }
-                    reservedActionChip("导出错题", "exportWrongQuestions") {
-                        val result = QuizRepository.exportWrongQuestions()
-                        if (result.startsWith("/")) {
-                            Toast.makeText(dialogContext, "已导出：$result", Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(dialogContext, result, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    reservedActionChip("按章节统计", "getChapterStatistics") {
-                        val stats = QuizRepository.getChapterStatistics()
-                        chapterStats = stats
-                        showChapterStats = true
-                    }
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(entriesForDisplay, key = { it.index }) { entry ->
-                        PracticeAnswerSheetNumberChip(
-                            entry = entry,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onJump(entry.index) }
-                        )
-                    }
-                }
-                if (showWrongOnly && entriesForDisplay.isEmpty()) {
-                    Text(
-                        text = "本局暂无错题",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ShirohaColors.TextSecondary
-                    )
-                }
-                if (lockedCount > 0) {
-                    Text(
-                        text = "已开启顺序练习限制，灰色题号暂不可跳转。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ShirohaColors.TextSecondary
-                    )
                 }
             }
         },
