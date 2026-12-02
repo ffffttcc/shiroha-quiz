@@ -112,15 +112,30 @@ private fun QuestionImagePreview(
             } else {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val availableWidth = maxWidth
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = image.sourceName.ifBlank { "题目图片" },
-                        modifier = Modifier
-                            .width(availableWidth)
-                            .heightIn(max = maxPreviewHeight)
-                            .shirohaNoRippleClickable { expanded = true },
-                        contentScale = ContentScale.Fit
-                    )
+                    val ratio = if (bitmap.height > 0) bitmap.width.toFloat() / bitmap.height else 1f
+                    val desiredHeight = availableWidth / ratio
+                    if (desiredHeight <= maxPreviewHeight) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = image.sourceName.ifBlank { "题目图片" },
+                            modifier = Modifier
+                                .width(availableWidth)
+                                .height(desiredHeight)
+                                .shirohaNoRippleClickable { expanded = true },
+                            contentScale = ContentScale.FillBounds
+                        )
+                    } else {
+                        val cappedWidth = maxPreviewHeight * ratio
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = image.sourceName.ifBlank { "题目图片" },
+                            modifier = Modifier
+                                .width(cappedWidth)
+                                .height(maxPreviewHeight)
+                                .shirohaNoRippleClickable { expanded = true },
+                            contentScale = ContentScale.FillBounds
+                        )
+                    }
                 }
             }
 

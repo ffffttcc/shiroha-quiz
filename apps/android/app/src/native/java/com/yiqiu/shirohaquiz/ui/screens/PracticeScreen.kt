@@ -1315,7 +1315,7 @@ fun PracticeScreen(
             if (question.images.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
                 Box(modifier = Modifier.fillMaxWidth().questionInkLayer(questionInk, "images")) {
-                QuestionImagesBlock(question.images, maxPreviewHeight = 360.dp, showMeta = true)
+                QuestionImagesBlock(question.images, maxPreviewHeight = 480.dp, showMeta = true)
                 }
             }
             Spacer(Modifier.height(18.dp))
