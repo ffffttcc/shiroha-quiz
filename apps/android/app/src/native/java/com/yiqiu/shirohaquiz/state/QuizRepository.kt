@@ -3217,23 +3217,23 @@ object QuizRepository {
     }
 
     /** 预留接口：错题重练（当前未实现，仅占位）。 */
-    fun startWrongQuestionRetry(scope: WrongBookScope = WrongBookScope.CURRENT_BANK): Boolean {
+    internal fun startWrongQuestionRetry(scope: WrongBookScope = WrongBookScope.CURRENT_BANK): Boolean {
         android.util.Log.d("T1-reserved", "startWrongQuestionRetry not implemented scope=$scope")
         return false
     }
 
     /** 预留接口：只看错题条目筛选。 */
-    fun filterAnswerSheetWrongOnly(entries: List<PracticeAnswerSheetEntry>): List<PracticeAnswerSheetEntry> =
+    internal fun filterAnswerSheetWrongOnly(entries: List<PracticeAnswerSheetEntry>): List<PracticeAnswerSheetEntry> =
         entries.filter { it.status == PracticeAnswerSheetStatus.INCORRECT }
 
     /** 预留接口：导出错题（当前未实现，仅占位）。 */
-    fun exportWrongQuestions(format: ExportFormat = ExportFormat.JSON, scope: WrongBookScope = WrongBookScope.ALL_BANKS): String {
+    internal fun exportWrongQuestions(format: ExportFormat = ExportFormat.JSON, scope: WrongBookScope = WrongBookScope.ALL_BANKS): String {
         android.util.Log.d("T1-reserved", "exportWrongQuestions not implemented format=$format scope=$scope")
         return ""
     }
 
     /** 预留接口：按章节统计（当前未实现，仅占位）。 */
-    fun getChapterStatistics(bankId: String? = null): Map<String, ChapterStat> {
+    internal fun getChapterStatistics(bankId: String? = null): Map<String, ChapterStat> {
         android.util.Log.d("T1-reserved", "getChapterStatistics not implemented bankId=$bankId")
         return emptyMap()
     }
