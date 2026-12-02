@@ -34,7 +34,8 @@ internal data class PracticeSessionSnapshot(
     val sequentialUsesRecite: Boolean,
     val sequentialNextIndex: Int?,
     /** 最后一次落盘时刻：跨设备同步时以它为先后判据。 */
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val contentHash: String = ""
 ) {
     fun toJson(): JSONObject {
         val root = JSONObject()
@@ -63,6 +64,7 @@ internal data class PracticeSessionSnapshot(
         root.put("seqRecite", sequentialUsesRecite)
         root.put("seqNext", sequentialNextIndex)
         root.put("updatedAt", updatedAt)
+        root.put("contentHash", contentHash)
         return root
 
     /** 跨设备同步用的精简版：去掉题目正文（对方按 sessionKeys 用本地题库重建）。 */
@@ -124,7 +126,8 @@ internal data class PracticeSessionSnapshot(
                 sequentialStartIndex = root.optInt("seqStart", -1).takeIf { it >= 0 },
                 sequentialUsesRecite = root.optBoolean("seqRecite", false),
                 sequentialNextIndex = root.optInt("seqNext", -1).takeIf { it >= 0 },
-                updatedAt = root.optLong("updatedAt", startedAt)
+                updatedAt = root.optLong("updatedAt", startedAt),
+                contentHash = root.optString("contentHash").ifBlank { "" }
             )
         }
     }

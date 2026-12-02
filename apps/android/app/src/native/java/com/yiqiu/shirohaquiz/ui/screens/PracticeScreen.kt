@@ -1777,12 +1777,19 @@ fun PracticeScreen(
                     null
                 }
                 val answerSheetEntries = answerSheetIndexes.map { index ->
-                    val sessionKey = QuizRepository.practiceSessionKeyAt(index)
-                    val submittedResult = sessionKey?.let { key -> QuizRepository.practiceAnswerResults[key] }
+                    val practiceAnswerStatus = QuizRepository.getPracticeAnswerStatus(index)
+                    when {
+                        practiceAnswerStatus == null -> PracticeAnswerSheetStatus.LOCKED
+                        practiceAnswerStatus.hasAnswer == false -> PracticeAnswerSheetStatus.UNANSWERED
+                        practiceAnswerStatus.autoScored && practiceAnswerStatus.correct == true -> PracticeAnswerSheetStatus.CORRECT
+                        practiceAnswerStatus.autoScored && practiceAnswerStatus.correct == false -> PracticeAnswerSheetStatus.INCORRECT
+                        practiceAnswerStatus.autoScored == false && practiceAnswerStatus.hasAnswer == true -> PracticeAnswerSheetStatus.ANSWERED
+                        else -> PracticeAnswerSheetStatus.ANSWERED
+                    }
                     val canJump = when {
                         isBatchPractice -> true
                         !QuizRepository.practiceNextRequiresResult -> true
-                        submittedResult != null -> true
+                        practiceAnswerStatus != null && practiceAnswerStatus.hasAnswer == true -> true
                         firstRestrictedUnsubmittedIndex == null -> true
                         index <= firstRestrictedUnsubmittedIndex -> true
                         index == QuizRepository.practiceIndex -> true
@@ -1790,11 +1797,12 @@ fun PracticeScreen(
                     }
                     val status = when {
                         !canJump -> PracticeAnswerSheetStatus.LOCKED
-                        isBatchBeforeSubmit && QuizRepository.isPracticeDraftAnswered(index) -> PracticeAnswerSheetStatus.ANSWERED
-                        isBatchBeforeSubmit -> PracticeAnswerSheetStatus.UNANSWERED
-                        submittedResult == null -> PracticeAnswerSheetStatus.UNANSWERED
-                        !submittedResult.autoScored -> PracticeAnswerSheetStatus.PENDING_REVIEW
-                        submittedResult.correct -> PracticeAnswerSheetStatus.CORRECT
+                        practiceAnswerStatus == null -> PracticeAnswerSheetStatus.UNANSWERED
+                        !practiceAnswerStatus.hasAnswer -> PracticeAnswerSheetStatus.UNANSWERED
+                        practiceAnswerStatus.isDraftOnly && isBatchBeforeSubmit -> PracticeAnswerSheetStatus.ANSWERED
+                        practiceAnswerStatus.isDraftOnly -> PracticeAnswerSheetStatus.UNANSWERED
+                        !practiceAnswerStatus.autoScored -> PracticeAnswerSheetStatus.PENDING_REVIEW
+                        practiceAnswerStatus.correct == true -> PracticeAnswerSheetStatus.CORRECT
                         else -> PracticeAnswerSheetStatus.INCORRECT
                     }
                     PracticeAnswerSheetEntry(

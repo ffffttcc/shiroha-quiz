@@ -1,5 +1,6 @@
 package com.yiqiu.shirohaquiz.state
 
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
@@ -453,6 +454,14 @@ object QuizRepository {
 
     /** 快照版本号：写入/清除时自增，供界面刷新「继续上次进度」卡片。 */
     var practiceSnapshotVersion by mutableStateOf(0)
+    /**
+     * 缓存的 contentHash，避免每次 persist 都重新 SHA-256。
+     */
+    var cachedContentHash: String = ""
+    /**
+     * 缓存的内容标识键，用于判断题目集是否变化（scopeKey + 题目数 + 首末题id）。
+     */
+    var cachedContentKey: String = ""
         private set
 
     val practiceSequentialProgress = mutableStateMapOf<String, Int>()
@@ -2734,7 +2743,7 @@ object QuizRepository {
         practiceBatchSubmitted = true
         practiceIndex = practiceCurrentBatchStartIndex()
         restorePracticeSelectionForCurrentQuestion()
-        persistPracticeSessionSnapshot()
+        persistPracticeSessionSnapshot(sync = true)
         persist()
         return true
     }
@@ -2747,6 +2756,51 @@ object QuizRepository {
 
     fun practiceResultCorrectAt(index: Int): Boolean? {
         return practiceSessionKeyAt(index)?.let { key -> practiceAnswerResults[key]?.correct }
+    }
+
+    /**
+     * 答题卡只读访问入口：按题号取恢复后的每题作答状态。
+     * 数据源：resumeSavedPracticeSessionInternal() 恢复出的 practiceAnswerResults / practiceDraftAnswers。
+     * 不新增字段、不新增 key，复用现有存储。
+     */
+    data class PracticeAnswerStatus(
+        val hasAnswer: Boolean,        // 是否有作答（含草稿、已提交）
+        val correct: Boolean?,         // null=未自动判分/待自评；true=正确；false=错误
+        val userAnswer: List<String>,  // 用户选的项（草稿或已提交）
+        val autoScored: Boolean,       // 是否已自动判分
+        val isDraftOnly: Boolean       // 仅有草稿、未提交
+    )
+
+    fun getPracticeAnswerStatus(index: Int): PracticeAnswerStatus? {
+        val sessionKey = practiceSessionKeyAt(index) ?: return null
+        val submitted = practiceAnswerResults[sessionKey]
+        val draft = practiceDraftAnswers[sessionKey]
+        if (submitted == null && (draft == null || draft.isEmpty())) {
+            return PracticeAnswerStatus(
+                hasAnswer = false,
+                correct = null,
+                userAnswer = emptyList(),
+                autoScored = false,
+                isDraftOnly = false
+            )
+        }
+        if (submitted != null) {
+            return PracticeAnswerStatus(
+                hasAnswer = true,
+                correct = if (submitted.autoScored) submitted.correct else null,
+                userAnswer = submitted.userAnswer,
+                autoScored = submitted.autoScored,
+                isDraftOnly = false
+            )
+        }
+        // 仅有草稿
+        return PracticeAnswerStatus(
+            hasAnswer = true,
+            correct = null,
+            userAnswer = draft!!,
+            autoScored = false,
+            isDraftOnly = true
+        )
     }
 
     fun practiceDraftAnsweredCount(): Int {
@@ -5395,6 +5449,16 @@ object QuizRepository {
                     ?.let { put(key, it) }
             }
         }
+        // 内容指纹缓存检查：若题目集未变，直接复用缓存，避免每次都新算 SHA-256
+        // 判断依据：scopeKey + 题目数量 + 首末题id
+        val newContentKey = "${currentPracticeScopeKey}-${practiceQuestions.size}-${practiceQuestions.firstOrNull()?.id ?: ""}-${practiceQuestions.lastOrNull()?.id ?: ""}"
+        val contentHash = if (cachedContentKey == newContentKey) cachedContentHash
+            else {
+                val hash = computePracticeContentHash(questionsToJsonArray(practiceQuestions))
+                cachedContentHash = hash
+                cachedContentKey = newContentKey
+                hash
+            }
         val snapshot = PracticeSessionSnapshot(
             startedAt = startedAt,
             practiceMode = practiceMode,
@@ -5415,7 +5479,8 @@ object QuizRepository {
             sequentialStartIndex = practiceSequentialStartIndex,
             sequentialUsesRecite = practiceSequentialUsesReciteProgress,
             sequentialNextIndex = practiceSequentialNextIndexAfterComplete,
-            updatedAt = System.currentTimeMillis()
+            updatedAt = System.currentTimeMillis(),
+            contentHash = contentHash
         )
         writeSavedPracticeSession(currentPracticeScopeKey(), snapshot, sync)
         practiceSnapshotVersion++
@@ -5438,6 +5503,17 @@ object QuizRepository {
 
     private fun resumeSavedPracticeSessionInternal(): Boolean {
         val snapshot = savedPracticeSessionForCurrentScope() ?: return false
+        // contentHash 不匹配则视为过期快照，不恢复作答
+        //  1. contentHash 为空（旧快照兼容）视为匹配，照常恢复作答
+        //  2. 两边都非空且不相等时才判过期
+        //  3. 过期时只 return false，不删除，留给后续显式清理
+        // 校验端与写入端同用 computePracticeContentHash，保证一致性
+        val snapshotJsonArray = snapshot.questionsJson.toString().toJSONArray()
+        val newContentHash = computePracticeContentHash(snapshotJsonArray)
+        if (snapshot.contentHash.isNotBlank() && newContentHash != snapshot.contentHash) {
+            // two sides are both non-empty and not equal → expired
+            return false // only return false, do not discard/delete
+        }
         val parsed = runCatching { parseQuestionsArray(JSONArray(snapshot.questionsJson)) }
             .getOrNull()
             .orEmpty()
