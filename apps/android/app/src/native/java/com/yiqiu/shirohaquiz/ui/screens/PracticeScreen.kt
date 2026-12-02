@@ -1815,7 +1815,8 @@ fun PracticeScreen(
                         number = if (isBatchPractice) index - answerSheetIndexes.first() + 1 else index + 1,
                         current = index == QuizRepository.practiceIndex,
                         status = status,
-                        enabled = canJump
+                        enabled = canJump,
+                        displayLabel = if (QuizRepository.practiceQuestions.getOrNull(index)?.type == QuestionType.JUDGE) "判断第 ${if (isBatchPractice) index - answerSheetIndexes.first() + 1 else index + 1} 题" else "第 ${if (isBatchPractice) index - answerSheetIndexes.first() + 1 else index + 1} 题"
                     )
                 }
                 PracticeAnswerSheetDialog(
