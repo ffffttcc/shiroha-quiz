@@ -326,6 +326,7 @@ internal fun Modifier.practiceNoRipplePillClick(
 }
 
 @Composable
+@Composable
 internal fun reservedActionChip(label: String, logTag: String, onClick: (() -> Unit)? = null) {
     Surface(
         modifier = Modifier
