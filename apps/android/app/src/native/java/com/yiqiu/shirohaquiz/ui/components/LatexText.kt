@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -14,7 +15,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.InlineTextContent
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.dp
@@ -29,7 +31,8 @@ fun LatexText(
     modifier: Modifier = Modifier,
     heightPx: Int = 22
 ) {
-    val density = LocalDensity.current.density
+    val densityInfo = LocalDensity.current
+    val density = densityInfo.density
     val px = (heightPx * density).roundToInt()
     val segments = remember(text) { splitLatex(text) }
 
@@ -71,8 +74,8 @@ fun LatexText(
                 seg.tex,
                 InlineTextContent(
                     Placeholder(
-                        width = widthDp.dp,
-                        height = px.dp,
+                        width = with(densityInfo) { widthDp.dp.toSp() },
+                        height = with(densityInfo) { heightPx.dp.toSp() },
                         placeholderVerticalAlign = PlaceholderVerticalAlign.Center
                     )
                 ) {
