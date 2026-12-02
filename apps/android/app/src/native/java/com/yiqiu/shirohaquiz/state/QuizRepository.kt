@@ -5419,6 +5419,12 @@ object QuizRepository {
             }
     }
 
+    private fun computePracticeContentHash(json: JSONArray): String =
+        java.security.MessageDigest
+            .getInstance("SHA-256")
+            .digest(json.toString().toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
     private fun persistPracticeSessionSnapshotInternal(sync: Boolean) {
         val startedAt = practiceStartedAt ?: return
         if (practiceQuestions.isEmpty() || practiceQuestionSessionKeys.size != practiceQuestions.size) return
@@ -5508,7 +5514,7 @@ object QuizRepository {
         //  2. 两边都非空且不相等时才判过期
         //  3. 过期时只 return false，不删除，留给后续显式清理
         // 校验端与写入端同用 computePracticeContentHash，保证一致性
-        val snapshotJsonArray = snapshot.questionsJson.toString().toJSONArray()
+        val snapshotJsonArray = JSONArray(snapshot.questionsJson.toString())
         val newContentHash = computePracticeContentHash(snapshotJsonArray)
         if (snapshot.contentHash.isNotBlank() && newContentHash != snapshot.contentHash) {
             // two sides are both non-empty and not equal → expired
