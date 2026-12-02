@@ -39,27 +39,8 @@ fun LatexText(
 ) {
     val segments = remember(text) { splitLatex(text) }
     
-    // Ensure formula segments come before plain text in each mixed segment for proper left-to-right layout
-    val orderedSegments = remember(segments) {
-        val formulas = segments.filter { it is Segment.Formula }
-        val plains = segments.filter { it is Segment.Plain }
-        // If we have formula followed by plain text, keep that order; otherwise preserve original order
-        if (formulas.isNotEmpty() && plains.isNotEmpty()) {
-            // Find the first formula and first plain text in original order
-            val firstFormulaIdx = segments.indexOfFirst { it is Segment.Formula }
-            val firstPlainIdx = segments.indexOfFirst { it is Segment.Plain }
-            if (firstFormulaIdx < firstPlainIdx) {
-                // Formula comes first, keep original order
-                segments
-            } else {
-                // Plain comes first, but we want formula first for proper LTR layout
-                // Reorder: formulas first, then plains (preserving relative order within each group)
-                formulas + plains
-            }
-        } else {
-            segments
-        }
-    }
+    // 保持 Plain/Formula 原始交替顺序，不再把公式前置（避免中文成句被公式冲到行首）
+    val orderedSegments = segments
     
     Row(
         modifier = modifier

@@ -2,7 +2,6 @@ package com.yiqiu.shirohaquiz.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -177,8 +176,8 @@ private fun Bitmap.trimWhiteBorders(): Bitmap? {
     val h = height
     if (w <= 0 || h <= 0) return null
     val isBackground = { c: Int ->
-        Color.alpha(c) < 16 ||
-            (Color.red(c) >= 240 && Color.green(c) >= 240 && Color.blue(c) >= 240)
+        android.graphics.Color.alpha(c) < 16 ||
+            (android.graphics.Color.red(c) >= 240 && android.graphics.Color.green(c) >= 240 && android.graphics.Color.blue(c) >= 240)
     }
     // 粗扫：最多约 400 步，避免大图在主线程逐像素卡顿
     val step = maxOf(1, minOf(w, h) / 400)
