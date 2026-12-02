@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.util.Log
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaColors
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaDimens
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaRadius
@@ -117,6 +118,16 @@ internal fun PracticeAnswerSheetDialog(
                     if (lockedCount > 0) {
                         PracticeAnswerSheetLegendChip(text = "锁定", status = PracticeAnswerSheetStatus.LOCKED)
                     }
+                }
+                // 预留功能：四个置灰图标，功能未实现，点击仅打日志
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    reservedActionChip("错题重练", "startWrongQuestionRetry")
+                    reservedActionChip("只看错题", "filterAnswerSheetWrongOnly")
+                    reservedActionChip("导出错题", "exportWrongQuestions")
+                    reservedActionChip("按章节统计", "getChapterStatistics")
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
@@ -272,4 +283,26 @@ internal fun Modifier.practiceNoRipplePillClick(
             indication = null,
             onClick = onClick
         )
+}
+
+@Composable
+internal fun reservedActionChip(label: String, logTag: String) {
+    Surface(
+        modifier = Modifier
+            .shirohaNoRippleClickable(enabled = false, onClick = {
+                android.util.Log.d("T1-reserved", "$logTag not implemented")
+            }),
+        shape = RoundedCornerShape(ShirohaRadius.Pill),
+        color = ShirohaColors.CardMuted,
+        border = BorderStroke(ShirohaDimens.Hairline, ShirohaColors.LineSoft)
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = ShirohaColors.TextTertiary,
+            maxLines = 1
+        )
+    }
 }

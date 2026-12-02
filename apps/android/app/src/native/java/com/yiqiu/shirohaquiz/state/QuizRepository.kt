@@ -23,6 +23,8 @@ import com.yiqiu.shirohaquiz.importer.model.Question
 import com.yiqiu.shirohaquiz.importer.model.QuestionImage
 import com.yiqiu.shirohaquiz.importer.model.QuestionType
 import com.yiqiu.shirohaquiz.util.LauncherIconSwitcher
+import com.yiqiu.shirohaquiz.ui.components.PracticeAnswerSheetEntry
+import com.yiqiu.shirohaquiz.ui.components.PracticeAnswerSheetStatus
 import com.yiqiu.shirohaquiz.util.SafeZipReader
 import com.yiqiu.shirohaquiz.security.AiApiKeyStore
 import com.yiqiu.shirohaquiz.security.AiKeyConfiguration
@@ -3213,6 +3215,32 @@ object QuizRepository {
         if (answer.isEmpty()) return null
         return evaluateQuestion(question, answer).correct
     }
+
+    /** 预留接口：错题重练（当前未实现，仅占位）。 */
+    fun startWrongQuestionRetry(scope: WrongBookScope = WrongBookScope.CURRENT_BANK): Boolean {
+        android.util.Log.d("T1-reserved", "startWrongQuestionRetry not implemented scope=$scope")
+        return false
+    }
+
+    /** 预留接口：只看错题条目筛选。 */
+    fun filterAnswerSheetWrongOnly(entries: List<PracticeAnswerSheetEntry>): List<PracticeAnswerSheetEntry> =
+        entries.filter { it.status == PracticeAnswerSheetStatus.INCORRECT }
+
+    /** 预留接口：导出错题（当前未实现，仅占位）。 */
+    fun exportWrongQuestions(format: ExportFormat = ExportFormat.JSON, scope: WrongBookScope = WrongBookScope.ALL_BANKS): String {
+        android.util.Log.d("T1-reserved", "exportWrongQuestions not implemented format=$format scope=$scope")
+        return ""
+    }
+
+    /** 预留接口：按章节统计（当前未实现，仅占位）。 */
+    fun getChapterStatistics(bankId: String? = null): Map<String, ChapterStat> {
+        android.util.Log.d("T1-reserved", "getChapterStatistics not implemented bankId=$bankId")
+        return emptyMap()
+    }
+
+    internal enum class WrongBookScope { CURRENT_BANK, ALL_BANKS }
+    internal enum class ExportFormat { JSON, CSV, TXT }
+    internal data class ChapterStat(val chapter: String, val total: Int, val correct: Int, val wrong: Int, val unanswered: Int, val accuracy: Int)
 
     fun examSummary(): ExamSummary {
         return ExamSummary(
