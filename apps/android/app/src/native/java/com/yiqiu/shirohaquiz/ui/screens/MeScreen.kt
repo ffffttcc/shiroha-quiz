@@ -95,6 +95,7 @@ fun MeScreen(
     onOpenPracticePreference: () -> Unit,
     onOpenWrongBookPreference: () -> Unit,
     onOpenAiSettings: () -> Unit,
+    onOpenKnowledgeBase: () -> Unit,
     onOpenDataManagement: () -> Unit,
     onOpenStandardFormat: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -190,6 +191,13 @@ fun MeScreen(
                 title = "AI 设置",
                 desc = "接口配置、导入辅助与题目分析。",
                 onClick = onOpenAiSettings
+            )
+            Spacer(Modifier.height(10.dp))
+            FeaturePlanStrip(
+                icon = Icons.Rounded.AutoStories,
+                title = "知识库",
+                desc = "按科目导入 Markdown/文本，AI 补解析引用其中的相关片段。",
+                onClick = onOpenKnowledgeBase
             )
             Spacer(Modifier.height(10.dp))
             FeaturePlanStrip(

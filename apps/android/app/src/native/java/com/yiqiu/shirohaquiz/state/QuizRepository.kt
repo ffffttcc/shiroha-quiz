@@ -275,6 +275,8 @@ object QuizRepository {
     private const val KEY_AI_API_BASE_URL = "ai_api_base_url"
     private const val KEY_AI_MODEL_NAME = "ai_model_name"
     private const val KEY_AI_PROMPT_OVERRIDE_PREFIX = "ai_prompt_override_"
+    private const val KEY_AI_EMBEDDING_MODEL = "ai_embedding_model"
+    const val DEFAULT_AI_EMBEDDING_MODEL = "text-embedding-3-small"
     private const val KEY_AI_REFACTOR_ENABLED = "ai_refactor_enabled"
     private const val KEY_AI_REVIEW_ENABLED = "ai_review_enabled"
     private const val KEY_AI_ANALYSIS_ENABLED = "ai_analysis_enabled"
@@ -500,6 +502,18 @@ object QuizRepository {
     private var initialized by mutableStateOf(false)
     
     /** 用户自定义提示词（空/未设置则返回 null，调用方回落到内置默认）。 */
+    var aiEmbeddingModel: String
+        get() {
+            val ctx = appContext ?: return DEFAULT_AI_EMBEDDING_MODEL
+            return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_AI_EMBEDDING_MODEL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_AI_EMBEDDING_MODEL
+        }
+        set(value) {
+            val ctx = appContext ?: return
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putString(KEY_AI_EMBEDDING_MODEL, value.trim()).apply()
+        }
+
     fun aiPromptOverride(key: String): String? {
         val ctx = appContext ?: return null
         val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

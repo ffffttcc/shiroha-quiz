@@ -67,6 +67,7 @@ import com.yiqiu.shirohaquiz.ui.components.DocumentTaskCapsule
 import com.yiqiu.shirohaquiz.ui.components.LatexRenderHost
 import com.yiqiu.shirohaquiz.ui.screens.AboutScreen
 import com.yiqiu.shirohaquiz.ui.screens.AiSettingsScreen
+import com.yiqiu.shirohaquiz.ui.screens.KnowledgeBaseScreen
 import com.yiqiu.shirohaquiz.ui.screens.BankDetailScreen
 import com.yiqiu.shirohaquiz.ui.screens.BankListScreen
 import com.yiqiu.shirohaquiz.ui.screens.BankReviewScreen
@@ -122,6 +123,7 @@ private enum class MainTab(
     PracticeQuickEdit("快速编辑", Icons.Rounded.School, showInBottomBar = false),
     ChapterPractice("章节练习", Icons.Rounded.School, showInBottomBar = false),
     WrongBookPreference("错题本设置", Icons.Rounded.School, showInBottomBar = false),
+    KnowledgeBase("知识库", Icons.Rounded.AutoStories, showInBottomBar = false),
     AiSettings("AI 设置", Icons.Rounded.Settings, showInBottomBar = false),
     DocumentRecognition("文档识别", Icons.Rounded.ImportExport, showInBottomBar = false),
     DataManagement("数据管理", Icons.Rounded.Settings, showInBottomBar = false),
@@ -413,6 +415,7 @@ fun ShirohaAppShell() {
                             onOpenPracticePreference = { navigateTo(MainTab.PracticePreference) },
                             onOpenWrongBookPreference = { navigateTo(MainTab.WrongBookPreference) },
                             onOpenAiSettings = { navigateTo(MainTab.AiSettings) },
+                            onOpenKnowledgeBase = { navigateTo(MainTab.KnowledgeBase) },
                             onOpenDataManagement = { navigateTo(MainTab.DataManagement) },
                             onOpenStandardFormat = { navigateTo(MainTab.StandardFormat) },
                             onOpenAbout = { navigateTo(MainTab.About) },
@@ -477,6 +480,9 @@ fun ShirohaAppShell() {
                             onBack = { navigateBack() }
                         )
                         MainTab.AiSettings -> AiSettingsScreen(
+                            onBack = { navigateBack() }
+                        )
+                        MainTab.KnowledgeBase -> KnowledgeBaseScreen(
                             onBack = { navigateBack() }
                         )
                         MainTab.DocumentRecognition -> DocumentRecognitionScreen(

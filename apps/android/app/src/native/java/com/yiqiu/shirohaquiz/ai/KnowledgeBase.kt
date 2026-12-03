@@ -1,0 +1,226 @@
+package com.yiqiu.shirohaquiz.ai
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import kotlin.math.sqrt
+
+/**
+ * 知识库：按科目导入 Markdown/纯文本，切块后用 embedding 建索引，供 AI 补解析检索。
+ *
+ * 存储格式（files/knowledge/index.json）：
+ * {
+ *   "subjects": { "分析化学": { "docs": [{"id","title","addedAt","chunks"}] } },
+ *   "chunks": [{"id","subject","docId","text","vec":"<base64 of float32 little-endian>"}]
+ * }
+ */
+object KnowledgeBase {
+
+    data class DocInfo(val id: String, val title: String, val addedAt: Long, val chunkCount: Int)
+    data class Hit(val subject: String, val docTitle: String, val text: String, val score: Float)
+
+    private const val CHUNK_SIZE = 600
+    private const val CHUNK_OVERLAP = 100
+    private const val TOP_K = 5
+
+    private fun dir(context: Context): File =
+        File(context.filesDir, "knowledge").apply { mkdirs() }
+
+    private fun indexFile(context: Context): File = File(dir(context), "index.json")
+
+    private fun load(context: Context): JSONObject {
+        val f = indexFile(context)
+        if (!f.exists()) return JSONObject().put("subjects", JSONObject()).put("chunks", JSONArray())
+        return runCatching { JSONObject(f.readText()) }
+            .getOrElse { JSONObject().put("subjects", JSONObject()).put("chunks", JSONArray()) }
+    }
+
+    private fun save(context: Context, root: JSONObject) {
+        val f = indexFile(context)
+        val tmp = File(f.parentFile, "index.json.tmp")
+        tmp.writeText(root.toString())
+        if (f.exists()) f.delete()
+        tmp.renameTo(f)
+    }
+
+    fun subjects(context: Context): List<String> {
+        val subs = load(context).optJSONObject("subjects") ?: return emptyList()
+        return subs.keys().asSequence().toList()
+    }
+
+    fun docs(context: Context, subject: String): List<DocInfo> {
+        val subs = load(context).optJSONObject("subjects") ?: return emptyList()
+        val s = subs.optJSONObject(subject) ?: return emptyList()
+        val arr = s.optJSONArray("docs") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            arr.optJSONObject(i)?.let {
+                DocInfo(
+                    id = it.optString("id"),
+                    title = it.optString("title"),
+                    addedAt = it.optLong("addedAt"),
+                    chunkCount = it.optInt("chunks")
+                )
+            }
+        }
+    }
+
+    fun totalChunks(context: Context): Int = load(context).optJSONArray("chunks")?.length() ?: 0
+
+    /** 把长文切成带重叠的块。 */
+    fun chunk(text: String): List<String> {
+        val clean = text.replace("\r\n", "\n").trim()
+        if (clean.isEmpty()) return emptyList()
+        if (clean.length <= CHUNK_SIZE) return listOf(clean)
+        val out = ArrayList<String>()
+        var start = 0
+        while (start < clean.length) {
+            val end = minOf(start + CHUNK_SIZE, clean.length)
+            var cut = end
+            // 尽量在段落/句号处断开
+            if (end < clean.length) {
+                val window = clean.substring(start, end)
+                val idx = window.lastIndexOfAny(charArrayOf('\n', '。', '；', '.', ';'))
+                if (idx > CHUNK_SIZE / 2) cut = start + idx + 1
+            }
+            out.add(clean.substring(start, cut).trim())
+            if (cut >= clean.length) break
+            start = maxOf(cut - CHUNK_OVERLAP, start + 1)
+        }
+        return out.filter { it.isNotBlank() }
+    }
+
+    /**
+     * 导入一篇文档：切块 → 调 embedding → 落库。
+     * 返回 (块数, 文档 id)。失败抛异常，由调用方提示。
+     */
+    fun importDocument(
+        context: Context,
+        subject: String,
+        title: String,
+        text: String,
+        apiBaseUrl: String,
+        apiKey: String,
+        embeddingModel: String
+    ): Pair<Int, String> {
+        val pieces = chunk(text)
+        require(pieces.isNotEmpty()) { "文档内容为空，无法导入。" }
+        val vectors = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, pieces)
+        require(vectors.size == pieces.size) { "向量数量与文本块不一致，导入中止。" }
+
+        val root = load(context)
+        val subjects = root.optJSONObject("subjects") ?: JSONObject().also { root.put("subjects", it) }
+        val subjectObj = subjects.optJSONObject(subject) ?: JSONObject()
+            .put("docs", JSONArray()).also { subjects.put(subject, it) }
+        val docs = subjectObj.optJSONArray("docs") ?: JSONArray().also { subjectObj.put("docs", it) }
+        val chunks = root.optJSONArray("chunks") ?: JSONArray().also { root.put("chunks", it) }
+
+        val docId = "doc_" + System.currentTimeMillis()
+        pieces.forEachIndexed { i, piece ->
+            chunks.put(
+                JSONObject()
+                    .put("id", "${docId}_$i")
+                    .put("subject", subject)
+                    .put("docId", docId)
+                    .put("docTitle", title)
+                    .put("text", piece)
+                    .put("vec", encode(vectors[i]))
+            )
+        }
+        docs.put(
+            JSONObject()
+                .put("id", docId)
+                .put("title", title)
+                .put("addedAt", System.currentTimeMillis())
+                .put("chunks", pieces.size)
+        )
+        save(context, root)
+        return pieces.size to docId
+    }
+
+    fun deleteDocument(context: Context, subject: String, docId: String) {
+        val root = load(context)
+        val subjects = root.optJSONObject("subjects") ?: return
+        val subjectObj = subjects.optJSONObject(subject) ?: return
+        val docs = subjectObj.optJSONArray("docs") ?: return
+        val keptDocs = JSONArray()
+        for (i in 0 until docs.length()) {
+            val d = docs.optJSONObject(i) ?: continue
+            if (d.optString("id") != docId) keptDocs.put(d)
+        }
+        subjectObj.put("docs", keptDocs)
+        val chunks = root.optJSONArray("chunks") ?: return
+        val keptChunks = JSONArray()
+        for (i in 0 until chunks.length()) {
+            val c = chunks.optJSONObject(i) ?: continue
+            if (c.optString("docId") != docId) keptChunks.put(c)
+        }
+        root.put("chunks", keptChunks)
+        save(context, root)
+    }
+
+    /** 检索：给定查询文本，先取向量，再按余弦相似度取 topK。 */
+    fun search(
+        context: Context,
+        subject: String?,
+        query: String,
+        apiBaseUrl: String,
+        apiKey: String,
+        embeddingModel: String,
+        topK: Int = TOP_K
+    ): List<Hit> {
+        if (query.isBlank()) return emptyList()
+        val root = load(context)
+        val chunks = root.optJSONArray("chunks") ?: return emptyList()
+        if (chunks.length() == 0) return emptyList()
+        val qVec = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, listOf(query)).firstOrNull()
+            ?: return emptyList()
+        val scored = ArrayList<Triple<Float, String, JSONObject>>()
+        for (i in 0 until chunks.length()) {
+            val c = chunks.optJSONObject(i) ?: continue
+            if (subject != null && c.optString("subject") != subject) continue
+            val v = decode(c.optString("vec")) ?: continue
+            scored.add(Triple(cosine(qVec, v), c.optString("text"), c))
+        }
+        return scored.sortedByDescending { it.first }.take(topK).map {
+            Hit(it.third.optString("subject"), it.third.optString("docTitle"), it.second, it.first)
+        }
+    }
+
+    private fun cosine(a: FloatArray, b: FloatArray): Float {
+        if (a.isEmpty() || a.size != b.size) return 0f
+        var dot = 0f; var na = 0f; var nb = 0f
+        for (i in a.indices) {
+            dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]
+        }
+        val d = sqrt(na) * sqrt(nb)
+        return if (d == 0f) 0f else dot / d
+    }
+
+    private fun encode(v: FloatArray): String {
+        val bytes = ByteArray(v.size * 4)
+        for (i in v.indices) {
+            val bits = java.lang.Float.floatToIntBits(v[i])
+            bytes[i * 4] = (bits and 0xFF).toByte()
+            bytes[i * 4 + 1] = ((bits shr 8) and 0xFF).toByte()
+            bytes[i * 4 + 2] = ((bits shr 16) and 0xFF).toByte()
+            bytes[i * 4 + 3] = ((bits shr 24) and 0xFF).toByte()
+        }
+        return android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+    }
+
+    private fun decode(s: String): FloatArray? {
+        if (s.isBlank()) return null
+        val bytes = runCatching { android.util.Base64.decode(s, android.util.Base64.NO_WRAP) }.getOrNull() ?: return null
+        if (bytes.size % 4 != 0) return null
+        val out = FloatArray(bytes.size / 4)
+        for (i in out.indices) {
+            val b0 = bytes[i * 4].toInt() and 0xFF
+            val b1 = bytes[i * 4 + 1].toInt() and 0xFF
+            val b2 = bytes[i * 4 + 2].toInt() and 0xFF
+            val b3 = bytes[i * 4 + 3].toInt() and 0xFF
+            out[i] = java.lang.Float.intBitsToFloat(b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24))
+        }
+        return out
+    }
+}

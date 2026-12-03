@@ -148,6 +148,7 @@ object ShirohaAiClient {
         modelName: String,
         question: Question,
         userAnswer: List<String> = emptyList(),
+        knowledgeSnippets: List<String> = emptyList(),
         timeoutSeconds: Int = DEFAULT_AI_TIMEOUT_SECONDS
     ): AiSingleQuestionAnalysis {
         validateConfig(apiBaseUrl, apiKey, modelName)
@@ -161,6 +162,7 @@ object ShirohaAiClient {
                 .put("outputFormat", singleQuestionAnalysisOutputContract())
                 .put("question", questionsToJson(listOf(question)).optJSONObject(0))
                 .put("userAnswer", JSONArray().also { array -> userAnswer.forEach { array.put(it) } })
+                .put("knowledgeSnippets", JSONArray().also { array -> knowledgeSnippets.forEach { array.put(it) } })
                 .put("note", "AI 结果只用于练习复盘参考，不会自动修改题库答案或解析。")
                 .toString(),
             timeoutSeconds = timeoutSeconds.coerceIn(15, 180)
@@ -318,6 +320,42 @@ object ShirohaAiClient {
             structuredUsable = false,
             usedCleanTextFallback = true
         )
+    }
+
+    /** 调用 OpenAI 兼容的 /embeddings 接口，按批请求向量。 */
+    fun embedTexts(
+        apiBaseUrl: String,
+        apiKey: String,
+        modelName: String,
+        texts: List<String>,
+        timeoutSeconds: Int = DEFAULT_AI_TIMEOUT_SECONDS
+    ): List<FloatArray> {
+        validateConfig(apiBaseUrl, apiKey, modelName)
+        if (texts.isEmpty()) return emptyList()
+        val chatUrl = AiEndpointPolicy.endpoint(apiBaseUrl)
+        val embedPath = chatUrl.encodedPath.replace("/chat/completions", "/embeddings")
+        val url = chatUrl.newBuilder().encodedPath(embedPath).build()
+        val client = AiEndpointPolicy.client(url, timeoutSeconds.coerceIn(15, 180) * 1000L)
+        val out = ArrayList<FloatArray>(texts.size)
+        texts.chunked(16).forEach { batch ->
+            val body = JSONObject()
+                .put("model", modelName.trim())
+                .put("input", JSONArray().also { arr -> batch.forEach { arr.put(it) } })
+            val request = AiEndpointPolicy.request(url, apiKey)
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            val (code, text) = client.newCall(request).execute().use { it.code to it.body?.string().orEmpty() }
+            if (code !in 200..299) throw IllegalStateException(formatHttpError(code, text))
+            val arr = JSONObject(text).optJSONArray("data")
+                ?: throw IllegalStateException("向量接口没有返回 data，请确认模型支持 /embeddings。")
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val vec = obj.optJSONArray("embedding") ?: continue
+                val f = FloatArray(vec.length()) { idx -> vec.optDouble(idx, 0.0).toFloat() }
+                out.add(f)
+            }
+        }
+        return out
     }
 
     private fun requestChatCompletion(
