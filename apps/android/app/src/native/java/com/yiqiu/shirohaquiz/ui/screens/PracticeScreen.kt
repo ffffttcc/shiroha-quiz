@@ -510,6 +510,47 @@ fun PracticeScreen(
                 }
             }
 
+            // 错题重练横幅：当前在错题重练会话中时显示
+            if (isPracticeRunning && QuizRepository.isWrongQuestionRetry) {
+                GlassCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)
+                    ) {
+                        Text(
+                            text = "错题重练 · ${QuizRepository.wrongQuestionRetryCount} 题",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            // 返回原练习入口：有保留的原会话快照时显示
+            if (isPracticeRunning && QuizRepository.hasRetainedPracticeSession) {
+                GlassCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)
+                    ) {
+                        Text(
+                            text = "当前在错题重练，点击返回原练习",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        TextButton(onClick = { QuizRepository.restorePreviousPracticeSession() }) {
+                            Text("返回原练习")
+                        }
+                        TextButton(onClick = { QuizRepository.abandonSavedPracticeSession() }) {
+                            Text("放弃原练习")
+                        }
+                    }
+                }
+            }
+
             if (!isPracticeRunning) {
                 // 同一标签页里退出练习后，这里要能看见「还有一场没做完」，否则一按开始就静默换了新场。
                 val snapshotVersion = QuizRepository.practiceSnapshotVersion

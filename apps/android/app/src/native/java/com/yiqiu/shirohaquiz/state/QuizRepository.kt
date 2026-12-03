@@ -302,6 +302,12 @@ object QuizRepository {
     var practiceSourceLabel by mutableStateOf("当前题库")
         private set
     var practiceIndex by mutableStateOf(0)
+    /** 错题重练标识：true 表示当前在错题重练会话中。 */
+    var isWrongQuestionRetry by mutableStateOf(false)
+        private set
+    /** 错题重练的题数，用于横幅显示。 */
+    var wrongQuestionRetryCount by mutableStateOf(0)
+        private set
     var selectedAnswer by mutableStateOf<List<String>>(emptyList())
     var practiceLastResult by mutableStateOf<QuestionCheckResult?>(null)
         private set
@@ -1793,6 +1799,10 @@ object QuizRepository {
         finishPracticeSessionIfNeeded(advanceSequentialProgress = true)
         resetPracticeState()
         practiceRestoredFromSnapshot = false
+        // 完成练习时若有保留的原会话快照，自动恢复，避免用户被卡在 1 题的错题重练局里
+        if (_retainedPracticeSession != null) {
+            restorePreviousPracticeSession()
+        }
     }
 
     fun endPracticeSession() {
@@ -3229,7 +3239,7 @@ object QuizRepository {
             android.util.Log.d("T1-reserved", "startWrongQuestionRetry: no wrong questions")
             return false
         }
-        // 原会话进度快照保留（当前版本无 UI 入口自动恢复；快照供 restorePreviousPracticeSession 使用）
+        // 原会话进度快照保留
         _retainedPracticeSession = RetainedPracticeSession(
             questions = practiceQuestions.toList(),
             index = practiceIndex,
@@ -3239,6 +3249,8 @@ object QuizRepository {
             keys = practiceQuestionSessionKeys.toList(),
             bankIds = practiceQuestionBankIds.toMap()
         )
+        isWrongQuestionRetry = true
+        wrongQuestionRetryCount = wrongQuestions.size
         return startPracticeSession(
             questionCount = wrongQuestions.size,
             allowedTypes = wrongQuestions.map { it.type }.toSet(),
@@ -3261,6 +3273,10 @@ object QuizRepository {
     )
 
     private var _retainedPracticeSession: RetainedPracticeSession? = null
+
+    /** 是否有保留的原会话快照（错题重练时保留），供 UI 判断是否显示「返回原练习」入口。 */
+    val hasRetainedPracticeSession: Boolean
+        get() = _retainedPracticeSession != null
 
     /** 将错题重练前的会话快照恢复为当前会话（当前版本无 UI 入口自动恢复，由后续迭代接入）。 */
     internal fun restorePreviousPracticeSession(): Boolean {
