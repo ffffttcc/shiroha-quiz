@@ -56,30 +56,12 @@ class QuizRepositoryLogicTest {
 
     @Test
     fun `sortByTypeRank stable sort SINGLE then MULTIPLE then JUDGE`() {
-        // Use a wrapper to access private function via reflection-like approach
-        // Since sortByTypeRank is private, we test the public behavior via startPracticeSession
-        // This test documents the expected behavior; actual sort is tested via integration
         val single1 = Question(id = "q1", number = "1", type = QuestionType.SINGLE, question = "s1", options = emptyList(), answer = listOf("A"))
         val multi1 = Question(id = "q2", number = "2", type = QuestionType.MULTIPLE, question = "m1", options = emptyList(), answer = listOf("A", "B"))
         val judge1 = Question(id = "q3", number = "3", type = QuestionType.JUDGE, question = "j1", options = emptyList(), answer = listOf("A"))
         val single2 = Question(id = "q4", number = "4", type = QuestionType.SINGLE, question = "s2", options = emptyList(), answer = listOf("A"))
 
         val input = listOf(multi1, single1, judge1, single2) // MULTIPLE, SINGLE, JUDGE, SINGLE
-
-        // Expected order after stable sort by type rank: SINGLE(0), SINGLE(0), MULTIPLE(1), JUDGE(2)
-        // Within SINGLE, original relative order preserved: single1 before single2
-        val expectedOrder = listOf(single1, single2, multi1, judge1)
-
-        // We can't directly call private sortByTypeRank, but we can verify the expected order
-        // by checking the rank map values
-        val rankMap = mapOf(
-            QuestionType.SINGLE to 0,
-            QuestionType.MULTIPLE to 1,
-            QuestionType.JUDGE to 2,
-            QuestionType.CLOZE to 2,
-            QuestionType.BLANK to 2,
-            QuestionType.SHORT to 3
-        )
 
         val sorted = input.sortedBy { QuizRepository.QUESTION_TYPE_RANK[it.type] ?: 9 }
 
@@ -124,8 +106,9 @@ class QuizRepositoryLogicTest {
         val entries = listOf(
             PracticeAnswerSheetEntry(0, 1, false, PracticeAnswerSheetStatus.INCORRECT, true, "判断第 1 题"),
             PracticeAnswerSheetEntry(1, 2, false, PracticeAnswerSheetStatus.CORRECT, true, "第 2 题"),
-            PracticeAnswerSheetEntry(2, 3, false, PracticeAnswerSheetStatus.INCORRECT, true, "第 3 题"),
+            PracticeAnswerSheetEntry(2, 3, false, PracticeAnswerSheetStatus.INCORRECT, true, "判断第 3 题"),
         )
         val result = QuizRepository.filterAnswerSheetWrongOnly(entries)
         assertEquals(listOf(1, 3), result.map { it.number })
     }
+}

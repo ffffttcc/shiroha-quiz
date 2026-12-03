@@ -5993,8 +5993,9 @@ object QuizRepository {
 
     /** 按题型优先级排序：SINGLE→MULTIPLE→其他(JUDGE/CLOZE/BLANK)→SHORT，未知给9。
      *  稳定排序，同类型内部保持原有相对顺序。
+     *  供测试访问（internal）。
      */
-    private val QUESTION_TYPE_RANK: Map<QuestionType, Int> = mapOf(
+    internal val QUESTION_TYPE_RANK: Map<QuestionType, Int> = mapOf(
         QuestionType.SINGLE to 0,
         QuestionType.MULTIPLE to 1,
         QuestionType.JUDGE to 2,
