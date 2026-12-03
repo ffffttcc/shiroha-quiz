@@ -16,6 +16,34 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 private const val DEFAULT_AI_TIMEOUT_SECONDS = 60
 
+private fun renderSingleQuestionPrompt(
+    systemPrompt: String,
+    question: Question,
+    userAnswer: List<String>,
+    knowledgeSnippets: List<String>
+): String {
+    if (!systemPrompt.contains("{题干}") && !systemPrompt.contains("{选项}") &&
+        !systemPrompt.contains("{正确答案}") && !systemPrompt.contains("{你的作答}") &&
+        !systemPrompt.contains("{知识片段}")) {
+        return systemPrompt
+    }
+    val values = mapOf(
+        "题干" to question.question,
+        "选项" to question.options.joinToString(separator = "\n") { "${it.key}. ${it.text}" },
+        "正确答案" to question.answer.joinToString(", "),
+        "你的作答" to userAnswer.joinToString(", "),
+        "知识片段" to knowledgeSnippets.joinToString("\n\n")
+    )
+    var result = systemPrompt
+    for ((key, value) in values) {
+        val placeholder = "{$key}"
+        if (placeholder in result) {
+            result = result.replace(placeholder, value)
+        }
+    }
+    return result
+}
+
 data class AiReviewSuggestion(
     val questionId: String,
     val status: String,
@@ -156,7 +184,10 @@ object ShirohaAiClient {
             apiBaseUrl = apiBaseUrl,
             apiKey = apiKey,
             modelName = modelName,
-            systemPrompt = com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("single") ?: AiPrompts.AI_SINGLE_QUESTION_ANALYSIS_SYSTEM_PROMPT,
+            systemPrompt = renderSingleQuestionPrompt(
+                com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("single") ?: AiPrompts.AI_SINGLE_QUESTION_ANALYSIS_SYSTEM_PROMPT,
+                question, userAnswer, knowledgeSnippets
+            ),
             userPayload = JSONObject()
                 .put("task", "single_question_analysis")
                 .put("outputFormat", singleQuestionAnalysisOutputContract())
@@ -213,7 +244,10 @@ object ShirohaAiClient {
             apiBaseUrl = apiBaseUrl,
             apiKey = apiKey,
             modelName = modelName,
-            systemPrompt = com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("follow_up") ?: AiPrompts.AI_SINGLE_QUESTION_FOLLOW_UP_SYSTEM_PROMPT,
+            systemPrompt = renderSingleQuestionPrompt(
+                com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("follow_up") ?: AiPrompts.AI_SINGLE_QUESTION_FOLLOW_UP_SYSTEM_PROMPT,
+                question, userAnswer, emptyList()
+            ),
             userPayload = JSONObject()
                 .put("task", "follow_up_single_question")
                 .put("outputFormat", singleQuestionFollowUpOutputContract())
