@@ -3028,7 +3028,10 @@ fun PracticeScreen(
                             modelName = QuizRepository.aiModelName,
                             question = requestQuestion,
                             userAnswer = requestUserAnswer,
-                            knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(context, requestQuestion, requestUserAnswer),
+                            knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(
+                                context, requestQuestion, requestUserAnswer,
+                                subject = runCatching { QuizRepository.activeBank()?.groupName }.getOrNull()
+                            ),
                             timeoutSeconds = QuizRepository.aiTimeoutSeconds
                         )
                     }
@@ -3121,7 +3124,10 @@ fun PracticeScreen(
                                     modelName = QuizRepository.aiModelName,
                                     question = targetQuestion,
                                     userAnswer = userAnswer,
-                                    knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(context, targetQuestion, userAnswer),
+                                    knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(
+                                        context, targetQuestion, userAnswer,
+                                        subject = runCatching { QuizRepository.activeBank()?.groupName }.getOrNull()
+                                    ),
                                     timeoutSeconds = QuizRepository.aiTimeoutSeconds
                                 )
                             }
@@ -3204,7 +3210,10 @@ fun PracticeScreen(
                                 modelName = QuizRepository.aiModelName,
                                 question = aiQuestion,
                                 userAnswer = aiUserAnswer,
-                                knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(context, aiQuestion, aiUserAnswer),
+                                knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(
+                                    context, aiQuestion, aiUserAnswer,
+                                    subject = runCatching { QuizRepository.activeBank()?.groupName }.getOrNull()
+                                ),
                                 timeoutSeconds = QuizRepository.aiTimeoutSeconds
                             )
                         }

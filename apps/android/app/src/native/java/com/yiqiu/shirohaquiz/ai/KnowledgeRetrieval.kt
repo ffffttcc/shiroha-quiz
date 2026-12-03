@@ -14,7 +14,8 @@ object KnowledgeRetrieval {
         context: Context,
         question: Question,
         userAnswer: List<String> = emptyList(),
-        topK: Int = 5
+        topK: Int = 5,
+        subject: String? = null
     ): List<String> = runCatching {
         if (KnowledgeBase.totalChunks(context) == 0) return emptyList()
         val query = buildString {
@@ -24,7 +25,7 @@ object KnowledgeRetrieval {
         }
         KnowledgeBase.search(
             context = context,
-            subject = null,
+            subject = subject,
             query = query,
             apiBaseUrl = QuizRepository.aiApiBaseUrl,
             apiKey = QuizRepository.aiApiKey,

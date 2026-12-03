@@ -12,6 +12,7 @@ data class Question(
     val blankAnswers: List<List<String>> = emptyList(),
     val clozeItems: List<ClozeItem> = emptyList(),
     val analysis: String = "",
+    val personalAnalysis: String = "",
     val category: String = "",
     val images: List<QuestionImage> = emptyList(),
     val score: Double? = null,

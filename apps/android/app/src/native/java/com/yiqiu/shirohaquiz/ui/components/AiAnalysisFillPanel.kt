@@ -1,5 +1,7 @@
 package com.yiqiu.shirohaquiz.ui.components
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,7 +44,9 @@ fun AiAnalysisFillPanel(
     currentAnalysis: String,
     onApplyAnalysis: (String) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = QuizRepository.aiAnalysisEnabled
+    enabled: Boolean = QuizRepository.aiAnalysisEnabled,
+    bankId: String? = null,
+    onSavePersonalAnalysis: ((Question, String) -> Unit)? = null
 ) {
     if (!enabled) return
 
@@ -167,13 +172,18 @@ private fun AiAnalysisSuggestionCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ActionPillButton(
                     icon = Icons.Rounded.CheckCircle,
-                    text = "采纳到解析",
+                    text = "采纳到解析并存个人补解析",
                     primary = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp),
                     fillWidthContent = true,
-                    onClick = onApply
+                    onClick = {
+                        onApply()
+                        bankId?.let { bid ->
+                            onSavePersonalAnalysis?.invoke(question, bid)
+                        }
+                    }
                 )
             }
         }

@@ -8128,6 +8128,7 @@ private var appContext: Context? = null
                 blankAnswers = parseNestedStringArray(questionJson.optJSONArray("blankAnswers")),
                 inkStrokes = cleanInk,
                 analysis = normalizeJsonMultilineText(questionJson.optString("analysis")),
+                personalAnalysis = questionJson.optString("personalAnalysis", ""),
                 category = listOf(
                     questionJson.optString("category"),
                     questionJson.optString("group"),
@@ -8270,6 +8271,7 @@ private var appContext: Context? = null
         questionJson.put("question", question.question)
         question.materialId?.takeIf { it.isNotBlank() }?.let { questionJson.put("materialId", it) }
         questionJson.put("analysis", question.analysis)
+        questionJson.put("personalAnalysis", question.personalAnalysis)
         questionJson.put("category", question.category)
         question.score?.takeIf { it.isFinite() }?.let { questionJson.put("score", it) }
 

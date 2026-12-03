@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.ContentSave
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -250,7 +251,13 @@ fun BankDetailScreen(
                     QuestionPreviewBlock(
                         question = question,
                         editable = false,
-                        onEdit = {}
+                        onEdit = {},
+                        bankId = bank.id,
+                        onDeletePersonalAnalysis = { bid ->
+                            val updated = question.copy(personalAnalysis = "")
+                            QuizRepository.updateQuestion(context, bid, updated)
+                            Toast.makeText(context, "已删除个人补解析", Toast.LENGTH_SHORT).show()
+                        }
                     )
                 }
             }
@@ -370,7 +377,9 @@ private fun SlashedQuestionListCard(
 private fun QuestionPreviewBlock(
     question: Question,
     editable: Boolean,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    bankId: String? = null,
+    onDeletePersonalAnalysis: ((String) -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -419,6 +428,39 @@ private fun QuestionPreviewBlock(
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold
         )
+    }
+    if (question.personalAnalysis.isNotBlank()) {
+        Spacer(Modifier.height(10.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "个人补解析",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = question.personalAnalysis,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                if (bankId != null) {
+                    ActionPillButton(
+                        icon = Icons.Rounded.ContentSave,
+                        text = "删除个人补解析",
+                        primary = false,
+                        modifier = Modifier.height(36.dp),
+                        onClick = { onDeletePersonalAnalysis?.invoke(bankId) }
+                    )
+                }
+            }
+        }
     }
     Spacer(Modifier.height(14.dp))
 }
@@ -519,7 +561,16 @@ private fun QuestionEditDialog(
                         analysis = normalizeBankEditorMultilineText(analysisText)
                     ),
                     currentAnalysis = analysisText,
-                    onApplyAnalysis = { analysisText = it }
+                    onApplyAnalysis = { analysisText = it },
+                    bankId = bank.id,
+                    onSavePersonalAnalysis = { _, bid ->
+                        val updated = question.copy(
+                            personalAnalysis = analysisText,
+                            analysis = question.analysis
+                        )
+                        QuizRepository.updateQuestion(context, bid, updated)
+                        Toast.makeText(context, "已保存个人补解析", Toast.LENGTH_SHORT).show()
+                    }
                 )
             }
         },
