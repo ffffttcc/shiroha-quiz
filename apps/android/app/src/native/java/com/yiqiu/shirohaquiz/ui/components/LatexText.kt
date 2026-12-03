@@ -104,9 +104,9 @@ sealed class Segment {
 
 // Regex patterns for detecting LaTeX commands in plain text
 // These are exposed as pattern strings for unit testing
-internal val BARE_LATEX_CMD_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)\b"""
-internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^]\{[^}]+\})+"""
-internal val BARE_LATEX_MULTI_PATTERN = """\\(?:mathrm|frac|sqrt|ce|text|mathit)(?:\s*\{[^}]+\})+(?:\s*[_^]\{[^}]+\})*"""
+internal val BARE_LATEX_CMD_PATTERN = """\\[A-Za-z]+"""
+internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9]))+"""
+internal val BARE_LATEX_MULTI_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9]))*"""
 
 private val BARE_LATEX_CMD = Regex(BARE_LATEX_CMD_PATTERN)
 private val BARE_SUBSCRIPT = Regex(BARE_SUBSCRIPT_PATTERN)
@@ -137,7 +137,7 @@ private fun wrapBareLatex(src: String): String {
                     val ch = src[j]
                     if (ch == '{') { depth++; j++; continue }
                     if (ch == '}') { depth--; j++; continue }
-                    if (depth == 0 && (ch == ' ' || ch == '\u3000' || ch == '\n' || ch == '\r' || ch == '$' || ch in '\u4e00'..'\u9fff')) break
+                    if (depth == 0 && (ch == ' ' || ch == '\u3000' || ch == '\n' || ch == '\r' || ch == '$' || ch == ',' || ch == '.' || ch == ';' || ch == ':' || ch == '\uff0c' || ch == '\u3002' || ch == '\uff1b' || ch == '\uff1a' || ch == '\uff08' || ch == '\uff09' || ch in '\u4e00'..'\u9fff')) break
                     j++
                 }
                 sb.append('$').append(src, i, j).append('$')
