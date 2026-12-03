@@ -60,7 +60,7 @@ internal data class PracticeAnswerSheetEntry(
     val current: Boolean,
     val status: PracticeAnswerSheetStatus,
     val enabled: Boolean,
-    val displayLabel: String = "第 $number 题"
+    val displayLabel: String
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -365,7 +365,7 @@ internal fun reservedActionChip(label: String, logTag: String, onClick: (() -> U
     if (onClick != null) {
         clickHandler = onClick
     } else {
-        clickHandler = { android.util.Log.d("AnswerSheetCommon", "$logTag not implemented") }
+        clickHandler = { android.util.Log.w("AnswerSheetCommon", "$logTag not implemented") }
     }
     Surface(
         modifier = Modifier

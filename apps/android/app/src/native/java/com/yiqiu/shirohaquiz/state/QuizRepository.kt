@@ -3236,7 +3236,6 @@ object QuizRepository {
             .map { it.question }
             .distinctBy { it.id }
         if (wrongQuestions.isEmpty()) {
-            android.util.Log.d("T1-reserved", "startWrongQuestionRetry: no wrong questions")
             return false
         }
         // 原会话进度快照保留
@@ -5813,6 +5812,7 @@ object QuizRepository {
         discardSavedPracticeSession()
         resetPracticeState()
         practiceRestoredFromSnapshot = false
+        _retainedPracticeSession = null
     }
 
     /**
@@ -5952,6 +5952,7 @@ object QuizRepository {
         practiceSequentialStartIndex = null
         practiceSequentialUsesReciteProgress = false
         practiceSequentialNextIndexAfterComplete = null
+        _retainedPracticeSession = null
     }
 
     private fun restorePracticeSelectionForCurrentQuestion() {
