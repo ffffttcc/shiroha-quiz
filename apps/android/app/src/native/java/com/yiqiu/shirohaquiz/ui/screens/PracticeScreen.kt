@@ -143,7 +143,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeQuickEditScreen(
     onBack: () -> Unit
@@ -2252,6 +2251,7 @@ private fun typeLabel(type: QuestionType): String = when (type) {
     QuestionType.SHORT -> "简答题"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeScreen(
     onGoExam: () -> Unit = {},
