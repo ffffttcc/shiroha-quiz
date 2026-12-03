@@ -130,6 +130,9 @@ fun AiAnalysisFillPanel(
                 analysis = text,
                 onApply = {
                     onApplyAnalysis(text)
+                    bankId?.let { bid ->
+                        onSavePersonalAnalysis?.invoke(question, bid)
+                    }
                     errorText = null
                 }
             )
@@ -180,9 +183,6 @@ private fun AiAnalysisSuggestionCard(
                     fillWidthContent = true,
                     onClick = {
                         onApply()
-                        bankId?.let { bid ->
-                            onSavePersonalAnalysis?.invoke(question, bid)
-                        }
                     }
                 )
             }

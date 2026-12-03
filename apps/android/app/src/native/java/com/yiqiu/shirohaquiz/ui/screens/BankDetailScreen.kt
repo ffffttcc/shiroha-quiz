@@ -1,5 +1,6 @@
 package com.yiqiu.shirohaquiz.ui.screens
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.ContentSave
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -452,7 +453,7 @@ private fun QuestionPreviewBlock(
                 )
                 if (bankId != null) {
                     ActionPillButton(
-                        icon = Icons.Rounded.ContentSave,
+                        icon = Icons.Rounded.DeleteOutline,
                         text = "删除个人补解析",
                         primary = false,
                         modifier = Modifier.height(36.dp),
@@ -469,8 +470,10 @@ private fun QuestionPreviewBlock(
 private fun QuestionEditDialog(
     question: Question,
     onDismiss: () -> Unit,
-    onSave: (Question) -> Unit
+    onSave: (Question) -> Unit,
+    bankId: String? = null
 ) {
+    val context = LocalContext.current
     var stem by remember(question.id) { mutableStateOf(QuizRepository.displayQuestionText(question)) }
     var optionsText by remember(question.id) { mutableStateOf(formatOptions(question.options)) }
     var answerText by remember(question.id) {
@@ -562,7 +565,7 @@ private fun QuestionEditDialog(
                     ),
                     currentAnalysis = analysisText,
                     onApplyAnalysis = { analysisText = it },
-                    bankId = bank.id,
+                    bankId = bankId,
                     onSavePersonalAnalysis = { _, bid ->
                         val updated = question.copy(
                             personalAnalysis = analysisText,

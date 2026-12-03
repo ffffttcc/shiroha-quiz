@@ -149,6 +149,7 @@ fun PracticeQuickEditScreen(
 ) {
     val question = QuizRepository.currentPracticeQuestion()
     val currentSessionKey = QuizRepository.currentPracticeSessionKey().orEmpty()
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -352,6 +353,14 @@ fun PracticeQuickEditScreen(
                 onApplyAnalysis = { value ->
                     analysisText = value
                     savedNotice = "AI 建议解析已写入编辑框，保存后才会更新题库。"
+                },
+                bankId = QuizRepository.activeBank()?.id,
+                onSavePersonalAnalysis = { target, bid ->
+                    QuizRepository.updateQuestion(
+                        context,
+                        bid,
+                        target.copy(personalAnalysis = analysisText.trim(), analysis = target.analysis)
+                    )
                 }
             )
 
