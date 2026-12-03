@@ -274,6 +274,7 @@ object QuizRepository {
     private const val KEY_AI_PROVIDER = "ai_provider"
     private const val KEY_AI_API_BASE_URL = "ai_api_base_url"
     private const val KEY_AI_MODEL_NAME = "ai_model_name"
+    private const val KEY_AI_PROMPT_OVERRIDE_PREFIX = "ai_prompt_override_"
     private const val KEY_AI_REFACTOR_ENABLED = "ai_refactor_enabled"
     private const val KEY_AI_REVIEW_ENABLED = "ai_review_enabled"
     private const val KEY_AI_ANALYSIS_ENABLED = "ai_analysis_enabled"
@@ -497,7 +498,33 @@ object QuizRepository {
     private var practiceSequentialNextIndexAfterComplete: Int? = null
 
     private var initialized by mutableStateOf(false)
-    private var appContext: Context? = null
+    
+    /** 用户自定义提示词（空/未设置则返回 null，调用方回落到内置默认）。 */
+    fun aiPromptOverride(key: String): String? {
+        val ctx = appContext ?: return null
+        val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_AI_PROMPT_OVERRIDE_PREFIX + key, null)
+        return raw?.takeIf { it.isNotBlank() }
+    }
+
+    fun setAiPromptOverride(key: String, text: String?) {
+        val ctx = appContext ?: return
+        val editor = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        if (text.isNullOrBlank()) editor.remove(KEY_AI_PROMPT_OVERRIDE_PREFIX + key)
+        else editor.putString(KEY_AI_PROMPT_OVERRIDE_PREFIX + key, text)
+        editor.apply()
+    }
+
+    /** 五类提示词的标识与显示名，供设置页遍历。 */
+    val aiPromptKeys: List<Pair<String, String>> = listOf(
+        "review" to "题库核对（AI 核对）",
+        "analysis" to "批量补解析（AI 重构）",
+        "single" to "单题解析（练习页 AI 补解析）",
+        "follow_up" to "追问",
+        "refactor" to "导入重构"
+    )
+
+private var appContext: Context? = null
 
     /** 事件存储（追加式日志）；首次使用时才建，并顺手跑一次老数据迁移。 */
     private var recordEventStore: com.yiqiu.shirohaquiz.sync.records.RecordEventStore? = null

@@ -107,7 +107,7 @@ object ShirohaAiClient {
             apiBaseUrl = apiBaseUrl,
             apiKey = apiKey,
             modelName = modelName,
-            systemPrompt = AiPrompts.AI_REVIEW_SYSTEM_PROMPT,
+            systemPrompt = com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("review") ?: AiPrompts.AI_REVIEW_SYSTEM_PROMPT,
             userPayload = JSONObject()
                 .put("task", "review_questions")
                 .put("outputFormat", reviewOutputContract())
@@ -131,7 +131,7 @@ object ShirohaAiClient {
             apiBaseUrl = apiBaseUrl,
             apiKey = apiKey,
             modelName = modelName,
-            systemPrompt = AiPrompts.AI_ANALYSIS_SYSTEM_PROMPT,
+            systemPrompt = com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("analysis") ?: AiPrompts.AI_ANALYSIS_SYSTEM_PROMPT,
             userPayload = JSONObject()
                 .put("task", "generate_analysis")
                 .put("outputFormat", analysisOutputContract())
@@ -155,7 +155,7 @@ object ShirohaAiClient {
             apiBaseUrl = apiBaseUrl,
             apiKey = apiKey,
             modelName = modelName,
-            systemPrompt = AiPrompts.AI_SINGLE_QUESTION_ANALYSIS_SYSTEM_PROMPT,
+            systemPrompt = com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("single") ?: AiPrompts.AI_SINGLE_QUESTION_ANALYSIS_SYSTEM_PROMPT,
             userPayload = JSONObject()
                 .put("task", "single_question_analysis")
                 .put("outputFormat", singleQuestionAnalysisOutputContract())
@@ -211,7 +211,7 @@ object ShirohaAiClient {
             apiBaseUrl = apiBaseUrl,
             apiKey = apiKey,
             modelName = modelName,
-            systemPrompt = AiPrompts.AI_SINGLE_QUESTION_FOLLOW_UP_SYSTEM_PROMPT,
+            systemPrompt = com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("follow_up") ?: AiPrompts.AI_SINGLE_QUESTION_FOLLOW_UP_SYSTEM_PROMPT,
             userPayload = JSONObject()
                 .put("task", "follow_up_single_question")
                 .put("outputFormat", singleQuestionFollowUpOutputContract())
@@ -246,7 +246,7 @@ object ShirohaAiClient {
                 apiBaseUrl = apiBaseUrl,
                 apiKey = apiKey,
                 modelName = modelName,
-                systemPrompt = AiPrompts.AI_REFACTOR_SYSTEM_PROMPT,
+                systemPrompt = com.yiqiu.shirohaquiz.state.QuizRepository.aiPromptOverride("refactor") ?: AiPrompts.AI_REFACTOR_SYSTEM_PROMPT,
                 userPayload = JSONObject()
                     .put("task", "refactor_questions")
                     .put("requestedMode", mode)

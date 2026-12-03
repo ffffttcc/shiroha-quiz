@@ -1,6 +1,7 @@
 package com.yiqiu.shirohaquiz.ui.screens
 
 import android.content.Context
+import com.yiqiu.shirohaquiz.ai.AiPrompts
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1272,6 +1273,8 @@ private fun AiSettingsPanel(context: Context) {
     var limitStatusText by remember { mutableStateOf<String?>(null) }
     var statusWarning by remember { mutableStateOf(false) }
     var isTestingConnection by remember { mutableStateOf(false) }
+    var editingPromptKey by remember { mutableStateOf<String?>(null) }
+    var editingPromptValue by remember { mutableStateOf("") }
     var showClearAiConfigConfirm by remember { mutableStateOf(false) }
     val aiScope = rememberCoroutineScope()
     LaunchedEffect(QuizRepository.aiCredentialWarning) {
@@ -1294,6 +1297,43 @@ private fun AiSettingsPanel(context: Context) {
                 statusText = QuizRepository.aiCredentialWarning ?: if (cleared) "AI 配置已清除。" else "AI 配置清除失败。"
                 statusWarning = true
                 showClearAiConfigConfirm = false
+            }
+        )
+    }
+
+    editingPromptKey?.let { key ->
+        AlertDialog(
+            onDismissRequest = { editingPromptKey = null },
+            title = { Text("编辑提示词：" + (QuizRepository.aiPromptKeys.firstOrNull { it.first == key }?.second ?: key)) },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        "留空保存即恢复内置默认。可用占位符：{题干} {选项} {正确答案} {你的作答} {知识片段}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = editingPromptValue,
+                        onValueChange = { editingPromptValue = it },
+                        minLines = 12,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    QuizRepository.setAiPromptOverride(key, editingPromptValue)
+                    editingPromptKey = null
+                }) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    QuizRepository.setAiPromptOverride(key, null)
+                    editingPromptKey = null
+                }) { Text("恢复默认") }
             }
         )
     }
@@ -1423,6 +1463,40 @@ private fun AiSettingsPanel(context: Context) {
                 style = MaterialTheme.typography.bodySmall,
                 color = if (statusWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "提示词（高级）",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "AI 补解析、核对、追问都用下面这些提示词；可改成你习惯的写法，留空即用内置默认。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        QuizRepository.aiPromptKeys.forEach { (promptKey, promptLabel) ->
+            val customPrompt = QuizRepository.aiPromptOverride(promptKey)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(promptLabel, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (customPrompt != null) "已自定义" else "内置默认",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = {
+                    editingPromptKey = promptKey
+                    editingPromptValue = customPrompt ?: AiPrompts.defaultForKey(promptKey)
+                }) { Text("编辑") }
+            }
         }
 
         Spacer(Modifier.height(16.dp))

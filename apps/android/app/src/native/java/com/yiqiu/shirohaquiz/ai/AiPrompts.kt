@@ -123,4 +123,14 @@ object AiPrompts {
 9. clean_text 模式仅用于结构化失败后的兼容兜底；cleanedText 应整理成题号、题干、选项、答案、解析清楚的标准题块。
 """
 
+
+    /** key 与 QuizRepository.aiPromptKeys 对应，返回内置默认文本。 */
+    fun defaultForKey(key: String): String = when (key) {
+        "review" -> AI_REVIEW_SYSTEM_PROMPT
+        "analysis" -> AI_ANALYSIS_SYSTEM_PROMPT
+        "single" -> AI_SINGLE_QUESTION_ANALYSIS_SYSTEM_PROMPT
+        "follow_up" -> AI_SINGLE_QUESTION_FOLLOW_UP_SYSTEM_PROMPT
+        "refactor" -> AI_REFACTOR_SYSTEM_PROMPT
+        else -> ""
+    }
 }
