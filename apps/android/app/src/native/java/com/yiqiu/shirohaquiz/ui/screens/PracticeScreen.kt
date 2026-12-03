@@ -1279,6 +1279,8 @@ fun PracticeScreen(
             }
 
             if (isPracticeComplete) {
+                val inWrongRetry = QuizRepository.isWrongQuestionRetry
+                val hasRetained = QuizRepository.hasRetainedPracticeSession
                 PracticeCompletionCard(
                     total = practiceQuestions.size,
                     answered = QuizRepository.practiceAnsweredCount(),
@@ -1286,13 +1288,21 @@ fun PracticeScreen(
                     correct = QuizRepository.practiceCorrectCount(),
                     onRestart = {
                         QuizRepository.completePracticeSession()
-                        startPracticeWithSettings()
+                        if (inWrongRetry) {
+                            // 重练同一批错题
+                            QuizRepository.startWrongQuestionRetry()
+                        } else {
+                            startPracticeWithSettings()
+                        }
                     },
                     onOpenRecords = {
                         QuizRepository.completePracticeSession()
                         onOpenRecords()
                     },
-                    onExit = { QuizRepository.completePracticeSession() }
+                    onExit = { QuizRepository.completePracticeSession() },
+                    onReturnToOriginal = if (inWrongRetry && hasRetained) {
+                        { QuizRepository.restorePreviousPracticeSession() }
+                    } else null
                 )
             }
 
@@ -2771,7 +2781,8 @@ private fun PracticeCompletionCard(
     correct: Int,
     onRestart: () -> Unit,
     onOpenRecords: () -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onReturnToOriginal: (() -> Unit)? = null
 ) {
     val accuracy = if (scoredAnswered == 0) 0 else correct * 100 / scoredAnswered
     GlassCard {
@@ -2804,10 +2815,23 @@ private fun PracticeCompletionCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // 错题重练完成时显示「返回原练习」按钮（优先主按钮）
+            onReturnToOriginal?.let { returnHandler ->
+                ActionPillButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    text = "返回原练习",
+                    primary = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp),
+                    fillWidthContent = true,
+                    onClick = returnHandler
+                )
+            }
             ActionPillButton(
                 icon = Icons.Rounded.PlayArrow,
                 text = "再练一组",
-                primary = true,
+                primary = onReturnToOriginal == null, // 有返回按钮时非主按钮
                 modifier = Modifier
                     .weight(1f)
                     .height(42.dp),
