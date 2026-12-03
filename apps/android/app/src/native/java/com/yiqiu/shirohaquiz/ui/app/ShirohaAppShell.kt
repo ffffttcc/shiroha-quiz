@@ -123,7 +123,7 @@ private enum class MainTab(
     PracticeQuickEdit("快速编辑", Icons.Rounded.School, showInBottomBar = false),
     ChapterPractice("章节练习", Icons.Rounded.School, showInBottomBar = false),
     WrongBookPreference("错题本设置", Icons.Rounded.School, showInBottomBar = false),
-    KnowledgeBase("知识库", Icons.Rounded.Description, showInBottomBar = false),
+    KnowledgeBase("知识库", Icons.Rounded.Settings, showInBottomBar = false),
     AiSettings("AI 设置", Icons.Rounded.Settings, showInBottomBar = false),
     DocumentRecognition("文档识别", Icons.Rounded.ImportExport, showInBottomBar = false),
     DataManagement("数据管理", Icons.Rounded.Settings, showInBottomBar = false),

@@ -143,9 +143,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable
-
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeQuickEditScreen(
@@ -2255,28 +2252,7 @@ private fun typeLabel(type: QuestionType): String = when (type) {
     QuestionType.SHORT -> "简答题"
 }
 
-/** 若知识库里有内容，就按题干+选项+我的作答检索相关片段，供 AI 补解析参考。 */
-private suspend fun knowledgeSnippetsFor(
-    context: android.content.Context,
-    question: Question,
-    userAnswer: List<String>
-): List<String> = runCatching {
-    if (KnowledgeBase.totalChunks(context) == 0) return emptyList()
-    val query = buildString {
-        append(question.stem).append('\n')
-        question.options.forEach { append(it.text).append('\n') }
-        if (userAnswer.isNotEmpty()) append("我的作答：").append(userAnswer.joinToString(","))
-    }
-    KnowledgeBase.search(
-        context = context,
-        subject = null,
-        query = query,
-        apiBaseUrl = QuizRepository.aiApiBaseUrl,
-        apiKey = QuizRepository.aiApiKey,
-        embeddingModel = QuizRepository.aiEmbeddingModel
-    ).map { it.text }
-}.getOrDefault(emptyList())
-
+@Composable
 fun PracticeScreen(
     onGoExam: () -> Unit = {},
     onOpenRecords: () -> Unit = {},
@@ -3052,7 +3028,7 @@ fun PracticeScreen(
                             modelName = QuizRepository.aiModelName,
                             question = requestQuestion,
                             userAnswer = requestUserAnswer,
-                            knowledgeSnippets = knowledgeSnippetsFor(context, requestQuestion, requestUserAnswer),
+                            knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(context, requestQuestion, requestUserAnswer),
                             timeoutSeconds = QuizRepository.aiTimeoutSeconds
                         )
                     }
@@ -3145,7 +3121,7 @@ fun PracticeScreen(
                                     modelName = QuizRepository.aiModelName,
                                     question = targetQuestion,
                                     userAnswer = userAnswer,
-                                    knowledgeSnippets = knowledgeSnippetsFor(context, targetQuestion, userAnswer),
+                                    knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(context, targetQuestion, userAnswer),
                                     timeoutSeconds = QuizRepository.aiTimeoutSeconds
                                 )
                             }
@@ -3228,7 +3204,7 @@ fun PracticeScreen(
                                 modelName = QuizRepository.aiModelName,
                                 question = aiQuestion,
                                 userAnswer = aiUserAnswer,
-                                knowledgeSnippets = knowledgeSnippetsFor(context, aiQuestion, aiUserAnswer),
+                                knowledgeSnippets = com.yiqiu.shirohaquiz.ai.KnowledgeRetrieval.snippets(context, aiQuestion, aiUserAnswer),
                                 timeoutSeconds = QuizRepository.aiTimeoutSeconds
                             )
                         }
