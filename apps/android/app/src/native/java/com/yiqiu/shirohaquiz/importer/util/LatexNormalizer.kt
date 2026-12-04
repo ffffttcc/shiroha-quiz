@@ -31,11 +31,11 @@ object LatexNormalizer {
     private const val BARE_SUBSCRIPT_PATTERN_STR = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
     private const val WRAPPED_CONTENT_PATTERN_STR = """\$[^$]*\$|\\\([^)]*\\\)|\\\[[^\]]*\\\]"""
 
-    // 编译后的 Pattern 对象（内部使用）
-    private val BARE_LATEX_MULTI_PATTERN = Pattern.compile(BARE_LATEX_MULTI_PATTERN_STR, Pattern.COMMENTS)
-    private val BARE_LATEX_CMD_ONLY_PATTERN = Pattern.compile(BARE_LATEX_CMD_ONLY_PATTERN_STR)
-    private val BARE_SUBSCRIPT_PATTERN = Pattern.compile(BARE_SUBSCRIPT_PATTERN_STR)
-    private val WRAPPED_CONTENT_PATTERN = Pattern.compile(WRAPPED_CONTENT_PATTERN_STR)
+    // 编译后的 Pattern 对象（内部使用，添加 _PATTERN 后缀避免与 companion object 同名常量冲突）
+    private val BARE_LATEX_MULTI_PATTERN_OBJ = Pattern.compile(BARE_LATEX_MULTI_PATTERN_STR, Pattern.COMMENTS)
+    private val BARE_LATEX_CMD_ONLY_PATTERN_OBJ = Pattern.compile(BARE_LATEX_CMD_ONLY_PATTERN_STR)
+    private val BARE_SUBSCRIPT_PATTERN_OBJ = Pattern.compile(BARE_SUBSCRIPT_PATTERN_STR)
+    private val WRAPPED_CONTENT_PATTERN_OBJ = Pattern.compile(WRAPPED_CONTENT_PATTERN_STR)
 
     // 暴露给单测的字符串常量
     companion object {
@@ -60,14 +60,13 @@ object LatexNormalizer {
 
         // 1. 先提取并保护已包裹的内容
         val protectedSpans = mutableListOf<IntRange>()
-        val wrappedMatcher = WRAPPED_CONTENT_PATTERN.matcher(text)
+        val wrappedMatcher = WRAPPED_CONTENT_PATTERN_OBJ.matcher(text)
         while (wrappedMatcher.find()) {
             protectedSpans.add(wrappedMatcher.range())
         }
 
         // 2. 处理 BARE_LATEX_MULTI (命令 + 可选大括号组 + 可选下标/上标)
-        val multiPattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN_STR, Pattern.COMMENTS)
-        val multiMatcher = multiPattern.matcher(text)
+        val multiMatcher = BARE_LATEX_MULTI_PATTERN_OBJ.matcher(text)
             // 检查是否在受保护区域内
             var protected = false
             for (span in protectedSpans) {
@@ -93,7 +92,7 @@ object LatexNormalizer {
 
         // 处理 BARE_LATEX_CMD_ONLY (仅命令，无下标/上标)
         var result = sb.toString()
-        val cmdOnlyMatcher = BARE_LATEX_CMD_ONLY_PATTERN.matcher(result)
+        val cmdOnlyMatcher = BARE_LATEX_CMD_ONLY_PATTERN_OBJ.matcher(result)
         val sb2 = StringBuilder()
         var lastEnd2 = 0
         while (cmdOnlyMatcher.find()) {
@@ -107,7 +106,7 @@ object LatexNormalizer {
             }
             // 也要检查是否在新增的 $...$ 内部
             if (!protected) {
-                val newWrappedMatcher = WRAPPED_CONTENT_PATTERN.matcher(sb.toString())
+                val newWrappedMatcher = WRAPPED_CONTENT_PATTERN_OBJ.matcher(sb.toString())
                 while (wrappedMatcher.find()) {
                     if (cmdOnlyMatcher.start() >= wrappedMatcher.start() && cmdOnlyMatcher.end() <= wrappedMatcher.end()) {
                         protected = true
@@ -129,7 +128,7 @@ object LatexNormalizer {
 
         // 3. 处理裸下标/上标 (BARE_SUBSCRIPT)
         var result2 = sb2.toString()
-        val subMatcher = BARE_SUBSCRIPT_PATTERN.matcher(sb2.toString())
+        val subMatcher = BARE_SUBSCRIPT_PATTERN_OBJ.matcher(sb2.toString())
         val sb3 = StringBuilder()
         var lastEnd3 = 0
         while (subMatcher.find()) {
@@ -143,7 +142,7 @@ object LatexNormalizer {
             }
             // 也要检查是否在新增的 $...$ 内部
             if (!protected) {
-                val newWrappedMatcher = WRAPPED_CONTENT_PATTERN.matcher(sb2.toString())
+                val newWrappedMatcher = WRAPPED_CONTENT_PATTERN_OBJ.matcher(sb2.toString())
                 while (wrappedMatcher.find()) {
                     if (subMatcher.start() >= wrappedMatcher.start() && subMatcher.end() <= wrappedMatcher.end()) {
                         protected = true
@@ -173,6 +172,4 @@ object LatexNormalizer {
         const val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
         const val WRAPPED_CONTENT_PATTERN = """\$[^$]*\$|\\\([^)]*\\\)|\\\[[^\]]*\\\]"""
     }
-
-    private const val CMD_ONLY_PATTERN = Pattern.compile("""\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_^])""")
-    private const val SUBSCRIPT_PATTERN = Pattern.compile("""[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+""")
+}
