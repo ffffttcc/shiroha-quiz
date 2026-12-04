@@ -29,6 +29,7 @@ import com.yiqiu.shirohaquiz.util.SafeZipReader
 import com.yiqiu.shirohaquiz.security.AiApiKeyStore
 import com.yiqiu.shirohaquiz.security.AiKeyConfiguration
 import com.yiqiu.shirohaquiz.security.SecureSecretStore
+import com.yiqiu.shirohaquiz.importer.util.LatexNormalizer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -1557,10 +1558,8 @@ private var appContext: Context? = null
         // 按题型稳定排序：SINGLE→MULTIPLE→JUDGE/CLOZE/BLANK→SHORT
         // sortedBy 是稳定排序，同类型内部保持原有相对顺序（题号/抽取顺序不变）
         val sortedSelectedItems = selectedItems.sortedWith(compareBy(
-            { item ->
-                val baseRank = QUESTION_TYPE_RANK[item.question.type] ?: 9
-                Pair(baseRank, if (isSharedOptionGroup(item.question.question)) 1 else 0)
-            }
+            { QUESTION_TYPE_RANK[item.question.type] ?: 9 },
+            { if (isSharedOptionGroup(item.question.question)) 1 else 0 }
         ))
         practiceQuestions = sortedSelectedItems.map { it.question }
         practiceQuestionSessionKeys = buildPracticeSessionKeys(sortedSelectedItems)
@@ -5323,7 +5322,20 @@ private var appContext: Context? = null
     private fun normalizeImportedQuestionAssets(question: Question, zipAssets: Map<String, ByteArray>, assetDir: File): Question {
         val convertedQuestionText = convertEmbeddedDataImages(question, assetDir)
         val convertedStructuredImages = convertDataUriQuestionImages(convertedQuestionText, assetDir)
-        return remapQuestionAssets(convertedStructuredImages, zipAssets, assetDir)
+        val withAssets = remapQuestionAssets(convertedStructuredImages, zipAssets, assetDir)
+
+        // 规范化 LaTeX 裸命令：将未包裹的 LaTeX 命令及其下标/上标整体包裹为 $...$
+        val normalizedQuestion = LatexNormalizer.normalizeLatexBare(withAssets.question)
+        val normalizedOptions = withAssets.options.map { option ->
+            option.copy(text = LatexNormalizer.normalizeLatexBare(option.text))
+        }
+        val normalizedAnalysis = LatexNormalizer.normalizeLatexBare(withAssets.analysis)
+
+        return withAssets.copy(
+            question = normalizedQuestion,
+            options = normalizedOptions,
+            analysis = normalizedAnalysis
+        )
     }
 
     private fun remapQuestionAssets(question: Question, zipAssets: Map<String, ByteArray>, assetDir: File): Question {
