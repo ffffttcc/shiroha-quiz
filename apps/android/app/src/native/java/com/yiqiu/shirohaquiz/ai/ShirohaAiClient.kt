@@ -197,7 +197,8 @@ object ShirohaAiClient {
                 .put("knowledgeSnippets", JSONArray().also { array -> knowledgeSnippets.forEach { array.put(it) } })
                 .put("note", "AI 结果只用于练习复盘参考，不会自动修改题库答案或解析。")
                 .toString(),
-            timeoutSeconds = timeoutSeconds.coerceIn(15, 180)
+            timeoutSeconds = timeoutSeconds.coerceIn(15, 180),
+            maxTokens = 1200
         )
         return parseSingleQuestionAnalysis(content, question.id)
     }

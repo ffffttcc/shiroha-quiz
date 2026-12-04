@@ -308,13 +308,18 @@ object KnowledgeBase {
         apiBaseUrl: String,
         apiKey: String,
         embeddingModel: String,
-        topK: Int = TOP_K
+        topK: Int = TOP_K,
+        useVector: Boolean = false
     ): List<Hit> {
         if (query.isBlank()) return emptyList()
         val root = load(context)
         val chunks = root.optJSONArray("chunks") ?: return emptyList()
         if (chunks.length() == 0) return emptyList()
-        val qVec = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, listOf(query), inputType = "query").firstOrNull()
+        val qVec = if (useVector) {
+            runCatching {
+                ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, listOf(query), inputType = "query").firstOrNull()
+            }.getOrNull()
+        } else null
         val scored = ArrayList<Triple<Float, String, JSONObject>>()
         for (i in 0 until chunks.length()) {
             val c = chunks.optJSONObject(i) ?: continue

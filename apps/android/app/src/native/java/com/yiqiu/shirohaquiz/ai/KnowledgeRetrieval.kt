@@ -14,8 +14,9 @@ object KnowledgeRetrieval {
         context: Context,
         question: Question,
         userAnswer: List<String> = emptyList(),
-        topK: Int = 5,
-        subject: String? = null
+        topK: Int = 3,
+        subject: String? = null,
+        useVector: Boolean = false
     ): List<String> = runCatching {
         if (KnowledgeBase.totalChunks(context) == 0) return emptyList()
         val query = buildString {
@@ -30,7 +31,8 @@ object KnowledgeRetrieval {
             apiBaseUrl = QuizRepository.aiApiBaseUrl,
             apiKey = QuizRepository.aiApiKey,
             embeddingModel = QuizRepository.aiEmbeddingModel,
-            topK = topK
-        ).map { it.text }
+            topK = topK,
+            useVector = useVector
+        ).map { it.text.take(300) }
     }.getOrDefault(emptyList())
 }
