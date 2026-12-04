@@ -376,7 +376,7 @@ object QuizRepository {
         private set
     var preferredPracticeCustomQuestionCount by mutableStateOf(20)
         private set
-    var preferredPracticeOrderMode by mutableStateOf("random")
+    var preferredPracticeOrderMode by mutableStateOf(PRACTICE_ORDER_SEQUENTIAL)
         private set
     private var preferredPracticeTypeNames by mutableStateOf("")
     var preferredPracticeMode by mutableStateOf(PRACTICE_MODE_INSTANT)
@@ -826,7 +826,7 @@ private var appContext: Context? = null
         )
         preferredPracticeCustomQuestionCount = prefs.getInt(KEY_PRACTICE_PREFERRED_CUSTOM_COUNT, 20).coerceAtLeast(1)
         preferredPracticeOrderMode = normalizePracticeOrderMode(
-            prefs.getString(KEY_PRACTICE_PREFERRED_ORDER_MODE, "random") ?: "random"
+            prefs.getString(KEY_PRACTICE_PREFERRED_ORDER_MODE, PRACTICE_ORDER_SEQUENTIAL) ?: PRACTICE_ORDER_SEQUENTIAL
         )
         preferredPracticeTypeNames = prefs.getString(KEY_PRACTICE_PREFERRED_TYPE_NAMES, "") ?: ""
         preferredPracticeMode = normalizePracticeMode(
