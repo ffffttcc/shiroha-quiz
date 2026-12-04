@@ -71,6 +71,7 @@ import com.yiqiu.shirohaquiz.sync.sync.SyncScheduler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.MutableStateMap
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -2301,7 +2302,7 @@ fun PracticeScreen(
     val question = QuizRepository.currentPracticeQuestion()
     val result = QuizRepository.practiceLastResult
     val sharedBankId = QuizRepository.activeBank()?.id
-    val optionExpanded: MutableStateMap<String, Boolean> by remember { mutableStateMapOf() }
+    val optionExpanded: MutableStateMap<String, Boolean> by remember { mutableStateMapOf<String, Boolean>() }
     val isReciteMode = QuizRepository.practiceReciteModeEnabled
     val slashedVersion = QuizRepository.slashedQuestions.joinToString("|") { "${it.bankId}:${it.questionKey}" }
     // 冷启动时范围库可能还是占位对象：题目体交给 preloadPracticeScopeBanks 在 IO 线程解析，
