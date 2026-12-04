@@ -65,72 +65,72 @@ class LatexBareWrapTest {
     }
 
     @Test
-    fun `alpha_braced_subscript_wrapped_as_one_formula()` {
+    fun alphaBracedSubscriptWrappedAsOneFormula() {
         val f = formulas("\\alpha_{2}受体")
         assertEquals(listOf("\\alpha_{2}"), f)
         assertTrue("不应出现裸 _{ : $f", f.none { it.contains("_{") })
     }
 
     @Test
-    fun `beta_braced_subscript_wrapped_as_one_formula()` {
+    fun betaBracedSubscriptWrappedAsOneFormula() {
         val f = formulas("\\beta_{1}受体")
         assertTrue("应包成公式: $f", f.any { it.contains("\\beta_{1}") })
         assertTrue("不应出现裸 _{ : $f", f.none { it.contains("_{") })
     }
 
     @Test
-    fun `mathbb_braced_subscript_wrapped_as_one_formula()` {
+    fun mathbbBracedSubscriptWrappedAsOneFormula() {
         val f = formulas("\\mathbb{N}_{M}受体")
         assertTrue("应包成公式: $f", f.any { it.contains("\\mathbb{N}_{M}") })
         assertTrue("不应出现裸 _{ : $f", f.none { it.contains("_{") })
     }
 
     @Test
-    fun `H_braced_subscript_wrapped_as_one_formula()` {
+    fun hBracedSubscriptWrappedAsOneFormula() {
         val f = formulas("H_{1}受体")
         assertTrue("应包成公式: $f", f.any { it.contains("H_{1}") })
         assertTrue("不应出现裸 _{ : $f", f.none { it.contains("_{") })
     }
 
     @Test
-    fun `K_single_char_subscript_wrapped_as_one_formula()` {
+    fun kSingleCharSubscriptWrappedAsOneFormula() {
         val f = formulas("K_a受体")
         assertTrue("应包成公式: $f", f.any { it.contains("K_a") })
         assertTrue("不应出现裸 _ : $f", f.none { it.contains("_") && !it.contains("{") })
     }
 
     @Test
-    fun `file_name_not_wrapped()` {
+    fun fileNameNotWrapped() {
         val f = formulas("file_name 文本")
         assertTrue("file_name 不应包成公式: $f", f.none { it.contains("file_name") })
     }
 
     @Test
-    fun `snake_case_name_not_wrapped()` {
+    fun snakeCaseNameNotWrapped() {
         val f = formulas("snake_case_name 文本")
         assertTrue("snake_case_name 不应包成公式: $f", f.none { it.contains("snake_case_name") })
     }
 
     @Test
-    fun `Q_1_2_not_wrapped()` {
+    fun q1_2NotWrapped() {
         val f = formulas("Q_1_2 文本")
         assertTrue("Q_1_2 不应包成公式: $f", f.none { it.contains("Q_1_2") })
     }
 
     @Test
-    fun `A_trailing_underscore_not_wrapped()` {
+    fun aTrailingUnderscoreNotWrapped() {
         val f = formulas("A_ 文本")
         assertTrue("A_ 不应包成公式: $f", f.none { it.contains("A_") })
     }
 
     @Test
-    fun `x_trailing_caret_not_wrapped()` {
+    fun xTrailingCaretNotWrapped() {
         val f = formulas("x^ 文本")
         assertTrue("x^ 不应包成公式: $f", f.none { it.contains("x^") })
     }
 
     @Test
-    fun `plain_text_not_wrapped()` {
+    fun plainTextNotWrapped() {
         val f = formulas("plain_text 文本")
         assertTrue("plain_text 不应包成公式: $f", f.none { it.contains("plain_text") })
     }
