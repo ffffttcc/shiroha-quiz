@@ -1285,6 +1285,7 @@ private fun AiSettingsPanel(context: Context) {
     var modelFetchError by remember { mutableStateOf<String?>(null) }
     var isFetchingModels by remember { mutableStateOf(false) }
     var embeddingModel by remember { mutableStateOf(QuizRepository.aiEmbeddingModel) }
+    var polishModel by remember { mutableStateOf(QuizRepository.aiPolishModel) }
     var embeddingModelCandidates by remember { mutableStateOf<List<String>?>(null) }
     var embeddingModelFetchError by remember { mutableStateOf<String?>(null) }
     var isFetchingEmbeddingModels by remember { mutableStateOf(false) }
@@ -1489,6 +1490,15 @@ private fun AiSettingsPanel(context: Context) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = polishModel,
+            onValueChange = { polishModel = it },
+            label = { Text("润色模型（可选，保存后静默润色）") },
+            placeholder = { Text("留空=不润色；例如 nvidia/nemotron-3.5-super-vl-120b-a12b") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
             TextButton(
                 enabled = !isFetchingEmbeddingModels,
@@ -1574,6 +1584,7 @@ private fun AiSettingsPanel(context: Context) {
                         modelName = modelName
                     )
                     QuizRepository.aiEmbeddingModel = embeddingModel
+                    QuizRepository.aiPolishModel = polishModel
                     statusText = QuizRepository.aiCredentialWarning ?: if (saved) "AI 接口配置已保存。" else "AI 接口配置保存失败。"
                     statusWarning = !saved || QuizRepository.aiCredentialWarning != null
                 }

@@ -123,6 +123,31 @@ fun AiAnalysisFillPanel(
                                     QuizRepository.updateQuestion(ctx, bankId, question.copy(personalAnalysis = doneText))
                                 }
                             }
+                            // 若设置里填了润色模型：后台静默润色，成功后覆盖个人补解析（结论不变）
+                            val polishModel = QuizRepository.aiPolishModel
+                            if (doneText.isNotBlank() && bankId != null && polishModel.isNotBlank()) {
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            ShirohaAiClient.polishAnalysis(
+                                                apiBaseUrl = QuizRepository.aiApiBaseUrl,
+                                                apiKey = QuizRepository.aiApiKey,
+                                                modelName = polishModel,
+                                                questionText = question.question,
+                                                optionsText = question.options.joinToString("\n") { "${it.key}. ${it.text}" },
+                                                answerText = question.answer.joinToString(" "),
+                                                draft = doneText
+                                            )
+                                        }
+                                    }.onSuccess { polished ->
+                                        if (polished.isNotBlank()) {
+                                            runCatching {
+                                                QuizRepository.updateQuestion(ctx, bankId, question.copy(personalAnalysis = polished))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             loading = false
                         }
                     }

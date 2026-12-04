@@ -276,6 +276,7 @@ object QuizRepository {
     private const val KEY_AI_MODEL_NAME = "ai_model_name"
     private const val KEY_AI_PROMPT_OVERRIDE_PREFIX = "ai_prompt_override_"
     private const val KEY_AI_EMBEDDING_MODEL = "ai_embedding_model"
+    private const val KEY_AI_POLISH_MODEL = "ai_polish_model"
     const val DEFAULT_AI_EMBEDDING_MODEL = "text-embedding-3-small"
     private const val KEY_AI_REFACTOR_ENABLED = "ai_refactor_enabled"
     private const val KEY_AI_REVIEW_ENABLED = "ai_review_enabled"
@@ -512,6 +513,19 @@ object QuizRepository {
             val ctx = appContext ?: return
             ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                 .putString(KEY_AI_EMBEDDING_MODEL, value.trim()).apply()
+        }
+
+    /** 润色模型（可选）：留空 = 不做保存后润色。 */
+    var aiPolishModel: String
+        get() {
+            val ctx = appContext ?: return ""
+            return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_AI_POLISH_MODEL, "").orEmpty().trim()
+        }
+        set(value) {
+            val ctx = appContext ?: return
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putString(KEY_AI_POLISH_MODEL, value.trim()).apply()
         }
 
     fun aiPromptOverride(key: String): String? {

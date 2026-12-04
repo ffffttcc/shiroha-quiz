@@ -444,6 +444,47 @@ object ShirohaAiClient {
         return ids.toList()
     }
 
+    /**
+     * 保存后润色：在保持结论不变的前提下补机制与鉴别点，返回纯文本正文。
+     * 仅当用户在设置里填了「润色模型」时才会被调用。
+     */
+    fun polishAnalysis(
+        apiBaseUrl: String,
+        apiKey: String,
+        modelName: String,
+        questionText: String,
+        optionsText: String,
+        answerText: String,
+        draft: String,
+        timeoutSeconds: Int = 120
+    ): String {
+        validateConfig(apiBaseUrl, apiKey, modelName)
+        val system = """
+你是医学考试解析的润色助手。输入是一道题与一份已有解析草稿，你要在【不改变结论】的前提下把它写得更清楚。
+要求：
+1. 每个选项单独占一行，格式「A. 选项：对/错 — 理由」；不要把选项连成一段。
+2. 补充：机制的靶点或通路、临床用途或禁忌、以及最容易被混淆的点。
+3. 与草稿结论冲突时以草稿结论为准，不要自行改答案。
+4. 180–360 字，纯文本，禁止 LaTeX 标记，不写套话与免责声明。
+5. 只输出解析正文本身，不要输出 JSON、标题或解释。
+"""
+        val payload = JSONObject()
+            .put("question", questionText)
+            .put("options", optionsText)
+            .put("answer", answerText)
+            .put("draft", draft)
+            .toString()
+        return requestChatCompletion(
+            apiBaseUrl = apiBaseUrl,
+            apiKey = apiKey,
+            modelName = modelName,
+            systemPrompt = system.trimIndent(),
+            userPayload = payload,
+            timeoutSeconds = timeoutSeconds.coerceIn(15, 180),
+            maxTokens = 1200
+        ).trim()
+    }
+
     private fun requestChatCompletion(
         apiBaseUrl: String,
         apiKey: String,
