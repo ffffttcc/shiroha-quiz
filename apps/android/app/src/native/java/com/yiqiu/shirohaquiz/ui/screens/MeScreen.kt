@@ -1281,10 +1281,14 @@ private fun AiSettingsPanel(context: Context) {
     var limitStatusText by remember { mutableStateOf<String?>(null) }
     var statusWarning by remember { mutableStateOf(false) }
     var isTestingConnection by remember { mutableStateOf(false) }
+    var modelCandidates by remember { mutableStateOf<List<String>?>(null) }
+    var modelFetchError by remember { mutableStateOf<String?>(null) }
+    var isFetchingModels by remember { mutableStateOf(false) }
     var editingPromptKey by remember { mutableStateOf<String?>(null) }
     var editingPromptValue by remember { mutableStateOf("") }
     var showClearAiConfigConfirm by remember { mutableStateOf(false) }
     val aiScope = rememberCoroutineScope()
+    val aiPickScope = rememberCoroutineScope()
     LaunchedEffect(QuizRepository.aiCredentialWarning) {
         QuizRepository.aiCredentialWarning?.let { statusText = it; statusWarning = true }
     }
@@ -1342,6 +1346,36 @@ private fun AiSettingsPanel(context: Context) {
                     QuizRepository.setAiPromptOverride(key, null)
                     editingPromptKey = null
                 }) { Text("恢复默认") }
+            }
+        )
+    }
+
+    modelCandidates?.let { list ->
+        AlertDialog(
+            onDismissRequest = { modelCandidates = null },
+            title = { Text("选择模型") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    list.forEach { id ->
+                        TextButton(
+                            onClick = {
+                                modelName = id
+                                modelCandidates = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(id, maxLines = 1)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { modelCandidates = null }) { Text("取消") }
             }
         )
     }
@@ -1405,6 +1439,43 @@ private fun AiSettingsPanel(context: Context) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                enabled = !isFetchingModels,
+                onClick = {
+                    if (apiBaseUrl.isBlank()) {
+                        modelFetchError = "请先填写 API 地址。"
+                    } else {
+                        modelFetchError = null
+                        isFetchingModels = true
+                        aiPickScope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    ShirohaAiClient.listModels(apiBaseUrl, apiKey)
+                                }
+                            }
+                            result.onSuccess { list ->
+                                modelCandidates = list
+                            }.onFailure { error ->
+                                modelFetchError = error.message ?: "获取模型失败"
+                            }
+                            isFetchingModels = false
+                        }
+                    }
+                }
+            ) {
+                Text(if (isFetchingModels) "获取中…" else "获取模型")
+            }
+            modelFetchError?.takeIf { it.isNotBlank() }?.let { msg ->
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(ShirohaSpacing.Sm)) {
             TextButton(

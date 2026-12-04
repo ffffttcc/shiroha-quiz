@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.LinkedHashSet
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -390,6 +391,31 @@ object ShirohaAiClient {
             }
         }
         return out
+    }
+
+    /** 调用 OpenAI 兼容的 /models 接口，获取可用模型列表。 */
+    fun listModels(
+        apiBaseUrl: String,
+        apiKey: String,
+        timeoutSeconds: Int = 20
+    ): List<String> {
+        checkAiInput(apiBaseUrl.isNotBlank()) { "请先填写 API 地址。" }
+        val chatUrl = AiEndpointPolicy.endpoint(apiBaseUrl)
+        val modelsPath = chatUrl.encodedPath.replace("/chat/completions", "/models")
+        val url = chatUrl.newBuilder().encodedPath(modelsPath).build()
+        val client = AiEndpointPolicy.client(url, timeoutSeconds.coerceIn(15, 60) * 1000L)
+        val request = AiEndpointPolicy.request(url, apiKey).get().build()
+        val (code, text) = client.newCall(request).execute().use { it.code to it.body?.string().orEmpty() }
+        if (code !in 200..299) throw IllegalStateException(formatHttpError(code, text))
+        val arr = JSONObject(text).optJSONArray("data")
+            ?: throw IllegalStateException("模型接口没有返回 data 字段，请确认地址以 /v1 结尾且服务商支持 GET /models。")
+        val ids = LinkedHashSet<String>()
+        for (i in 0 until arr.length()) {
+            val id = arr.optJSONObject(i)?.optString("id").orEmpty().trim()
+            if (id.isNotEmpty()) ids.add(id)
+        }
+        if (ids.isEmpty()) throw IllegalStateException("接口返回的模型列表为空。")
+        return ids.toList()
     }
 
     private fun requestChatCompletion(
