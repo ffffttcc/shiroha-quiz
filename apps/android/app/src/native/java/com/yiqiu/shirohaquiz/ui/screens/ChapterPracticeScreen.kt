@@ -87,16 +87,20 @@ fun ChapterPracticeScreen(
             .sortedBy { entry -> if (entry.key == DEFAULT_BANK_GROUP_NAME) "" else entry.key }
     }
 
-    // 「上一章 / 下一章」：在当前题库所属分组内按名称排序（章节名带 01/02 前缀，天然是教材顺序）。
-    val currentGroupName = QuizRepository.activeBank()?.groupName?.ifBlank { DEFAULT_BANK_GROUP_NAME }
+    // 「上一章 / 下一章」：在当前题库所属【同书】内按名称排序（章节名带 01/02 前缀，天然是教材顺序）。
+    // bookName 空串按空串分组，避免跨书混排。
+    val currentBank = QuizRepository.activeBank()
+    val currentGroupName = currentBank?.groupName?.ifBlank { DEFAULT_BANK_GROUP_NAME }
+    val currentBookName = currentBank?.bookName ?: ""
     val siblings = if (currentGroupName == null) {
         emptyList()
     } else {
         QuizRepository.banks
             .filter { it.groupName.ifBlank { DEFAULT_BANK_GROUP_NAME } == currentGroupName }
+            .filter { it.bookName == currentBookName }
             .sortedWith(chapterDisplayOrder)
     }
-    val currentIndex = siblings.indexOfFirst { it.id == QuizRepository.activeBank()?.id }
+    val currentIndex = siblings.indexOfFirst { it.id == currentBank?.id }
     val previousBank = if (currentIndex > 0) siblings[currentIndex - 1] else null
     val nextBank = if (currentIndex >= 0 && currentIndex < siblings.size - 1) siblings[currentIndex + 1] else null
 
@@ -139,19 +143,22 @@ fun ChapterPracticeScreen(
         } else {
             QuizRepository.banks
                 .filter { it.groupName.ifBlank { DEFAULT_BANK_GROUP_NAME } == currentGroupName }
+                .filter { it.bookName == currentBookName }
                 .sortedWith(chapterDisplayOrder)
         }
         val activeIndex = activeSiblings.indexOfFirst { it.id == QuizRepository.activeBank()?.id }
         val previousActive = if (activeIndex > 0) activeSiblings[activeIndex - 1] else null
         val nextActive = if (activeIndex >= 0 && activeIndex < activeSiblings.size - 1) activeSiblings[activeIndex + 1] else null
 
-        // 选中的章在同组内的前后（用于上一章/下一章导航）
+        // 选中的章在【同书】内的前后（用于上一章/下一章导航）
         val selectedGroupName = selectedBank?.groupName?.ifBlank { DEFAULT_BANK_GROUP_NAME }
+        val selectedBookName = selectedBank?.bookName ?: ""
         val selectedSiblings = if (selectedGroupName == null) {
             emptyList()
         } else {
             QuizRepository.banks
                 .filter { it.groupName.ifBlank { DEFAULT_BANK_GROUP_NAME } == selectedGroupName }
+                .filter { it.bookName == selectedBookName }
                 .sortedWith(chapterDisplayOrder)
         }
         val selectedIndex = selectedSiblings.indexOfFirst { it.id == selectedBank?.id }
@@ -221,8 +228,10 @@ fun ChapterPracticeScreen(
         GlassCard(contentPadding = 14.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val displayName = selectedBank?.name ?: QuizRepository.activeBank()?.name ?: "未选择"
+                val bookLabel = selectedBank?.bookName.takeIf { it.isNotBlank() }?.let { "《$it》" } ?: ""
+                val displayLabel = if (bookLabel.isNotBlank()) "$bookLabel · $displayName" else displayName
                 Text(
-                    text = "当前选中：$displayName",
+                    text = "当前选中：$displayLabel",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
