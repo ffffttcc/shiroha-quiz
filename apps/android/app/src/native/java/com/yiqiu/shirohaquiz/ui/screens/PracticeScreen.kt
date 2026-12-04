@@ -4061,4 +4061,4 @@ fun PracticeScreen(
         val m = Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(text) ?: return null
         return "${m.groupValues[1]}-${m.groupValues[2]}"
     }
-}
+
