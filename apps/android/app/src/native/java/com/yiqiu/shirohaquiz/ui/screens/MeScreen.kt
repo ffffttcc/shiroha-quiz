@@ -1284,6 +1284,10 @@ private fun AiSettingsPanel(context: Context) {
     var modelCandidates by remember { mutableStateOf<List<String>?>(null) }
     var modelFetchError by remember { mutableStateOf<String?>(null) }
     var isFetchingModels by remember { mutableStateOf(false) }
+    var embeddingModel by remember { mutableStateOf(QuizRepository.aiEmbeddingModel) }
+    var embeddingModelCandidates by remember { mutableStateOf<List<String>?>(null) }
+    var embeddingModelFetchError by remember { mutableStateOf<String?>(null) }
+    var isFetchingEmbeddingModels by remember { mutableStateOf(false) }
     var editingPromptKey by remember { mutableStateOf<String?>(null) }
     var editingPromptValue by remember { mutableStateOf("") }
     var showClearAiConfigConfirm by remember { mutableStateOf(false) }
@@ -1380,6 +1384,36 @@ private fun AiSettingsPanel(context: Context) {
         )
     }
 
+    embeddingModelCandidates?.let { list ->
+        AlertDialog(
+            onDismissRequest = { embeddingModelCandidates = null },
+            title = { Text("选择 Embedding 模型") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    list.forEach { id ->
+                        TextButton(
+                            onClick = {
+                                embeddingModel = id
+                                embeddingModelCandidates = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(id, maxLines = 1)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { embeddingModelCandidates = null }) { Text("取消") }
+            }
+        )
+    }
+
     GlassCard {
         Text(
             text = "接口配置",
@@ -1439,6 +1473,58 @@ private fun AiSettingsPanel(context: Context) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = embeddingModel,
+            onValueChange = { embeddingModel = it },
+            label = { Text("Embedding 模型（用于知识库向量检索）") },
+            placeholder = { Text("text-embedding-3-small / nvidia/nv-embedqa-e5-v5") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "向量模型需服务商支持 /embeddings，例如 nvidia/nv-embedqa-e5-v5 或 text-embedding-3-small。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                enabled = !isFetchingEmbeddingModels,
+                onClick = {
+                    if (apiBaseUrl.isBlank()) {
+                        embeddingModelFetchError = "请先填写 API 地址。"
+                    } else {
+                        embeddingModelFetchError = null
+                        isFetchingEmbeddingModels = true
+                        aiPickScope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    ShirohaAiClient.listModels(apiBaseUrl, apiKey)
+                                }
+                            }
+                            result.onSuccess { list ->
+                                embeddingModelCandidates = list
+                            }.onFailure { error ->
+                                embeddingModelFetchError = error.message ?: "获取模型失败"
+                            }
+                            isFetchingEmbeddingModels = false
+                        }
+                    }
+                }
+            ) {
+                Text(if (isFetchingEmbeddingModels) "获取中…" else "获取 Embedding 模型")
+            }
+            embeddingModelFetchError?.takeIf { it.isNotBlank() }?.let { msg ->
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
             TextButton(
@@ -1487,6 +1573,7 @@ private fun AiSettingsPanel(context: Context) {
                         apiKey = apiKey,
                         modelName = modelName
                     )
+                    QuizRepository.aiEmbeddingModel = embeddingModel
                     statusText = QuizRepository.aiCredentialWarning ?: if (saved) "AI 接口配置已保存。" else "AI 接口配置保存失败。"
                     statusWarning = !saved || QuizRepository.aiCredentialWarning != null
                 }

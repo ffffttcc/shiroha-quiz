@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.Result
 import kotlin.math.sqrt
 
 /**
@@ -17,7 +18,7 @@ import kotlin.math.sqrt
  */
 object KnowledgeBase {
 
-    data class DocInfo(val id: String, val title: String, val addedAt: Long, val chunkCount: Int)
+    data class DocInfo(val id: String, val title: String, val addedAt: Long, val chunkCount: Int, val vectorized: Boolean = false)
     data class Hit(val subject: String, val docTitle: String, val text: String, val score: Float)
     data class ImportResult(val chunks: Int, val vectorized: Boolean, val docId: String)
 
@@ -60,7 +61,8 @@ object KnowledgeBase {
                     id = it.optString("id"),
                     title = it.optString("title"),
                     addedAt = it.optLong("addedAt"),
-                    chunkCount = it.optInt("chunks")
+                    chunkCount = it.optInt("chunks"),
+                    vectorized = it.optBoolean("vectorized", false)
                 )
             }
         }
@@ -154,6 +156,74 @@ object KnowledgeBase {
         }.getOrElse { }
 
         return ImportResult(pieces.size, vectorized, docId)
+    }
+
+    /** 给已有文档补建向量：取该 docId 的所有 chunk 文本 → embedTexts → 成功写回 vec 并置 vectorized=true。失败返回 failure，不动已有文本块。 */
+    fun rebuildVectors(
+        context: Context,
+        docId: String,
+        apiBaseUrl: String,
+        apiKey: String,
+        embeddingModel: String
+    ): Result<Int> {
+        val root = load(context)
+        val chunks = root.optJSONArray("chunks") ?: return Result.failure(IllegalStateException("没有可用的文本块"))
+
+        // 收集该 docId 的所有非空 chunk（索引 + 文本）
+        val targetIndices = mutableListOf<Int>()
+        val texts = mutableListOf<String>()
+        for (i in 0 until chunks.length()) {
+            val c = chunks.optJSONObject(i) ?: continue
+            if (c.optString("docId") == docId) {
+                val text = c.optString("text")
+                if (text.isNotBlank()) {
+                    targetIndices.add(i)
+                    texts.add(text)
+                }
+            }
+        }
+
+        if (targetIndices.isEmpty()) return Result.failure(IllegalStateException("没有可用的文本块"))
+
+        // 调用 embedding（IO 线程由调用方负责，这里不加协程）
+        val vectors = runCatching {
+            ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, texts)
+        }.getOrElse { return Result.failure(it) }
+
+        if (vectors.size != texts.size) {
+            return Result.failure(IllegalStateException("向量数量与文本块不一致：期望 ${texts.size}，实际 ${vectors.size}"))
+        }
+
+        // 写回 vec 并置 vectorized=true
+        for (i in targetIndices.indices) {
+            val c = chunks.optJSONObject(targetIndices[i]) ?: continue
+            c.put("vec", encode(vectors[i]))
+            c.put("vectorized", true)
+        }
+
+        // 更新文档条目的 vectorized=true
+        val subjects = root.optJSONObject("subjects") ?: return Result.failure(IllegalStateException("没有科目数据"))
+        var docFound = false
+        val subjectNames = mutableListOf<String>()
+        val keysIter = subjects.keys()
+        while (keysIter.hasNext()) subjectNames.add(keysIter.next())
+
+        for (subjName in subjectNames) {
+            val subjectObj = subjects.optJSONObject(subjName) ?: continue
+            val docs = subjectObj.optJSONArray("docs") ?: continue
+            for (i in 0 until docs.length()) {
+                val d = docs.optJSONObject(i) ?: continue
+                if (d.optString("id") == docId) {
+                    d.put("vectorized", true)
+                    docFound = true
+                }
+            }
+        }
+
+        if (!docFound) return Result.failure(IllegalStateException("未找到文档条目：$docId"))
+
+        save(context, root)
+        return Result.success(targetIndices.size)
     }
 
     fun deleteDocument(context: Context, subject: String, docId: String) {

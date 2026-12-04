@@ -33,6 +33,7 @@ import com.yiqiu.shirohaquiz.state.QuizRepository
 import com.yiqiu.shirohaquiz.ui.components.GlassCard
 import com.yiqiu.shirohaquiz.ui.components.ShirohaHeader
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaSpacing
+import kotlin.Result
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -169,12 +170,43 @@ fun KnowledgeBaseScreen(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(doc.title, style = MaterialTheme.typography.bodyMedium)
-                                    Text("${doc.chunkCount} 块", style = MaterialTheme.typography.bodySmall)
+                                    Text("${doc.chunkCount} 块 ${if (doc.vectorized) "·已建向量" else "·未建向量"}", style = MaterialTheme.typography.bodySmall)
                                 }
                                 TextButton(onClick = {
                                     KnowledgeBase.deleteDocument(context, sub, doc.id)
                                     refreshTick++
                                 }) { Text("删除") }
+                                TextButton(
+                                    enabled = !busy,
+                                    onClick = {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) {
+                                                val result = KnowledgeBase.rebuildVectors(
+                                                    context = context,
+                                                    docId = doc.id,
+                                                    apiBaseUrl = QuizRepository.aiApiBaseUrl,
+                                                    apiKey = QuizRepository.aiApiKey,
+                                                    embeddingModel = QuizRepository.aiEmbeddingModel
+                                                )
+                                                when {
+                                                    result.isSuccess -> {
+                                                        status = "已为《${doc.title}》重建 ${result.getOrElse { 0 }} 块向量"
+                                                        refreshTick++
+                                                    }
+                                                    result.isFailure -> {
+                                                        val e = result.exceptionOrNull()
+                                                        val msg = e?.message ?: "未知错误"
+                                                        status = if (msg.contains("API", ignoreCase = true) || msg.contains("api", ignoreCase = true)) {
+                                                            "重建失败：$msg（请到 AI 设置填写接口地址）"
+                                                        } else {
+                                                            "重建失败：$msg"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                ) { Text("重建向量") }
                             }
                         }
                     }
