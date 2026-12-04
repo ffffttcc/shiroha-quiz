@@ -105,19 +105,13 @@ sealed class Segment {
 // Regex patterns for detecting LaTeX commands in plain text
 // These are exposed as pattern strings for unit testing
 internal val BARE_LATEX_CMD_PATTERN = """\\[A-Za-z]+"""
-internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
-// Match LaTeX command with optional braced groups and optional subscript/superscript
-// Requires at least one braced group OR subscript/superscript (lookahead)
-internal val BARE_LATEX_MULTI_PATTERN = """\\[A-Za-z]+(?=(?:\s*\{[^{}]*\})|\s*[_^])(?:\s*\{[^{}]*\})*(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))*"""
-// Match LaTeX command with optional braced groups but NO subscript/superscript
-internal val BARE_LATEX_CMD_ONLY_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_^])"""
+internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9]))+"""
+internal val BARE_LATEX_MULTI_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9]))*"""
 
 private val BARE_LATEX_CMD = Regex(BARE_LATEX_CMD_PATTERN)
 private val BARE_SUBSCRIPT = Regex(BARE_SUBSCRIPT_PATTERN)
 // Extended pattern to match LaTeX commands with multiple brace groups like \mathrm{H}_{1}
-private val BARE_LATEX_MULTI = Regex("(?x)" + BARE_LATEX_MULTI_PATTERN)
-// LaTeX command with optional braces but NO subscript/superscript
-private val BARE_LATEX_CMD_ONLY = Regex(BARE_LATEX_CMD_ONLY_PATTERN)
+private val BARE_LATEX_MULTI = Regex(BARE_LATEX_MULTI_PATTERN)
 
 private fun wrapBareLatex(src: String): String {
     val sb = StringBuilder(src.length + 16)
@@ -127,21 +121,14 @@ private fun wrapBareLatex(src: String): String {
         val c = src[i]
         if (c == '$') { inDollar = !inDollar; sb.append(c); i++; continue }
         if (!inDollar) {
-            // 1. Try BARE_LATEX_MULTI first (command with optional braces + REQUIRED subscript/superscript)
+            // Try BARE_LATEX_MULTI first (handles multi-brace commands like \mathrm{H}_{1})
             val mMulti = BARE_LATEX_MULTI.find(src, i)
             if (mMulti != null && mMulti.range.first == i) {
                 sb.append('$').append(src, i, mMulti.range.last + 1).append('$')
                 i = mMulti.range.last + 1
                 continue
             }
-            // 2. Try BARE_LATEX_CMD_ONLY (command with optional braces, NO subscript/superscript)
-            val mCmdOnly = BARE_LATEX_CMD_ONLY.find(src, i)
-            if (mCmdOnly != null && mCmdOnly.range.first == i) {
-                sb.append('$').append(src, i, mCmdOnly.range.last + 1).append('$')
-                i = mCmdOnly.range.last + 1
-                continue
-            }
-            // 3. Try BARE_LATEX_CMD (legacy single-brace logic for backward compat)
+            // Try BARE_LATEX_CMD first (existing logic for single-brace commands)
             val m = BARE_LATEX_CMD.find(src, i)
             if (m != null && m.range.first == i) {
                 var j = i
@@ -157,7 +144,7 @@ private fun wrapBareLatex(src: String): String {
                 i = j
                 continue
             }
-            // 4. Try BARE_SUBSCRIPT as fallback (e.g. H_{1}, H_{2}, B_{2})
+            // Try BARE_SUBSCRIPT as fallback (e.g. H_{1}, H_{2}, B_{2})
             val m2 = BARE_SUBSCRIPT.find(src, i)
             if (m2 != null && m2.range.first == i) {
                 sb.append('$').append(src, i, m2.range.last + 1).append('$')
