@@ -2301,7 +2301,7 @@ fun PracticeScreen(
     val question = QuizRepository.currentPracticeQuestion()
     val result = QuizRepository.practiceLastResult
     val sharedBankId = QuizRepository.activeBank()?.id
-    val optionExpanded by remember { mutableStateMapOf<String, Boolean>() }
+    val expandedSharedOptions = remember { mutableStateMapOf<String, Boolean>() }
     val isReciteMode = QuizRepository.practiceReciteModeEnabled
     val slashedVersion = QuizRepository.slashedQuestions.joinToString("|") { "${it.bankId}:${it.questionKey}" }
     // 冷启动时范围库可能还是占位对象：题目体交给 preloadPracticeScopeBanks 在 IO 线程解析，
@@ -3510,13 +3510,13 @@ fun PracticeScreen(
                     q.id != question.id && sharedOptionGroupKey(QuizRepository.displayQuestionText(q), sharedBankId) == sharedGroupKey
                 }
             } else -1
-            val isSharedFolded = sharedGroupKeyNonNull.isNotEmpty() && sharedGroupIndex >= 0 && optionExpanded[sharedGroupKeyNonNull] != true
+            val isSharedFolded = sharedGroupKeyNonNull.isNotEmpty() && sharedGroupIndex >= 0 && expandedSharedOptions[sharedGroupKeyNonNull] != true
 
             if (isSharedFolded) {
                 GlassCard {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("选项同第 ${sharedGroupKeyNonNull.substringAfter('|')} 题（共用备选答案）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        TextButton(onClick = { optionExpanded[sharedGroupKeyNonNull] = true }) { Text("展开选项") }
+                        TextButton(onClick = { expandedSharedOptions[sharedGroupKeyNonNull] = true }) { Text("展开选项") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
