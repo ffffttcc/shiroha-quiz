@@ -106,8 +106,8 @@ sealed class Segment {
 // These are exposed as pattern strings for unit testing
 internal val BARE_LATEX_CMD_PATTERN = """\\[A-Za-z]+"""
 internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
-// Match LaTeX command with optional braced groups AND optional subscript/superscript
-internal val BARE_LATEX_MULTI_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))*"""
+// Match LaTeX command with (braced groups OR subscript/superscript), at least one required
+internal val BARE_LATEX_MULTI_PATTERN = """\\[A-Za-z]+(?:(?:\s*\{[^{}]*\})+(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))*|\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_]))+)"""
 // Match LaTeX command with optional braced groups but NO subscript/superscript
 internal val BARE_LATEX_CMD_ONLY_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_^])"""
 
