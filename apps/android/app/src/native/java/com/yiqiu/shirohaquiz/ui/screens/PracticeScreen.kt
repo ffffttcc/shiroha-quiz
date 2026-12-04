@@ -4055,10 +4055,9 @@ fun PracticeScreen(
         }
     }
     }
-
-    /** 从题干解析共用备选答案的组键 "N-M"；无标记返回 null。 */
-    private fun sharedOptionGroupKey(text: String): String? {
-        val m = Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(text) ?: return null
-        return "${m.groupValues[1]}-${m.groupValues[2]}"
-    }
+/** 从题干解析共用备选答案的组键 "N-M"；无标记返回 null。 */
+private fun sharedOptionGroupKey(text: String): String? {
+    val m = Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(text) ?: return null
+    return "${m.groupValues[1]}-${m.groupValues[2]}"
+}
 
