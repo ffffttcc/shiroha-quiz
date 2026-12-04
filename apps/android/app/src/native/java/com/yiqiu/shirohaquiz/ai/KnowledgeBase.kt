@@ -53,9 +53,21 @@ object KnowledgeBase {
     }
 
     fun docs(context: Context, subject: String): List<DocInfo> {
-        val subs = load(context).optJSONObject("subjects") ?: return emptyList()
+        val root = load(context)
+        val subs = root.optJSONObject("subjects") ?: return emptyList()
         val s = subs.optJSONObject(subject) ?: return emptyList()
         val arr = s.optJSONArray("docs") ?: return emptyList()
+        val chunks = root.optJSONArray("chunks") ?: JSONArray()
+        // 收集所有 chunk 中 vec 为空的 docId：该 doc 下若任一 chunk 无 vec，则视为未建向量
+        val docsWithoutVec = mutableSetOf<String>()
+        (0 until chunks.length()).forEach { i ->
+            chunks.optJSONObject(i)?.let { c ->
+                val docId = c.optString("docId")
+                if (docId.isNotEmpty() && c.optString("vec").isEmpty()) {
+                    docsWithoutVec.add(docId)
+                }
+            }
+        }
         return (0 until arr.length()).mapNotNull { i ->
             arr.optJSONObject(i)?.let {
                 DocInfo(
@@ -63,7 +75,7 @@ object KnowledgeBase {
                     title = it.optString("title"),
                     addedAt = it.optLong("addedAt"),
                     chunkCount = it.optInt("chunks"),
-                    vectorized = it.optBoolean("vectorized", false)
+                    vectorized = !docsWithoutVec.contains(it.optString("id"))
                 )
             }
         }
