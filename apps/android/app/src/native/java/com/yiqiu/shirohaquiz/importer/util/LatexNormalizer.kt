@@ -21,27 +21,33 @@ import java.util.regex.Pattern
  */
 object LatexNormalizer {
 
-    // LaTeX 命令 + 可选大括号组 + 可选下标/上标，要求至少有一个大括号组或下标/上标
-    private val BARE_LATEX_MULTI_PATTERN = Pattern.compile(
-        """(?x)\\[A-Za-z]+(?:
+    // 正则模式字符串常量（用于单测和编译）
+    private const val BARE_LATEX_MULTI_PATTERN_STR = """(?x)\\[A-Za-z]+(?:
+        (?:\s*\{[^{}]*\})+(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))*
+      |
+        (?:\s*\{[^{}]*\})*\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_]))+
+    )"""
+    private const val BARE_LATEX_CMD_ONLY_PATTERN_STR = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_^])"""
+    private const val BARE_SUBSCRIPT_PATTERN_STR = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
+    private const val WRAPPED_CONTENT_PATTERN_STR = """\$[^$]*\$|\\\([^)]*\\\)|\\\[[^\]]*\\\]"""
+
+    // 编译后的 Pattern 对象（内部使用）
+    private val BARE_LATEX_MULTI_PATTERN = Pattern.compile(BARE_LATEX_MULTI_PATTERN_STR, Pattern.COMMENTS)
+    private val BARE_LATEX_CMD_ONLY_PATTERN = Pattern.compile(BARE_LATEX_CMD_ONLY_PATTERN_STR)
+    private val BARE_SUBSCRIPT_PATTERN = Pattern.compile(BARE_SUBSCRIPT_PATTERN_STR)
+    private val WRAPPED_CONTENT_PATTERN = Pattern.compile(WRAPPED_CONTENT_PATTERN_STR)
+
+    // 暴露给单测的字符串常量
+    companion object {
+        const val BARE_LATEX_MULTI_PATTERN = """(?x)\\[A-Za-z]+(?:
             (?:\s*\{[^{}]*\})+(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))*
           |
             (?:\s*\{[^{}]*\})*\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_]))+
         )"""
-    )
-
-    // 仅命令 + 可选大括号，无下标/上标
-    private val BARE_LATEX_CMD_ONLY_PATTERN = Pattern.compile("""\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_^])""")
-
-    // 裸下标/上标（如 K_a、H_{1}）
-    private val BARE_SUBSCRIPT_PATTERN = Pattern.compile(
-        """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
-    )
-
-    // 已经被包裹的内容（$...$、\(...\)、\[...\]）
-    private val WRAPPED_CONTENT_PATTERN = Pattern.compile(
-        """\$[^$]*\$|\\\([^)]*\\\)|\\\[[^\]]*\\\]"""
-    )
+        const val BARE_LATEX_CMD_ONLY_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_^])"""
+        const val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
+        const val WRAPPED_CONTENT_PATTERN = """\$[^$]*\$|\\\([^)]*\\\)|\\\[[^\]]*\\\]"""
+    }
 
     /**
      * 规范化文本中的 LaTeX 裸命令，将未包裹的 LaTeX 命令及其下标/上标整体包裹为 $...$
@@ -60,11 +66,8 @@ object LatexNormalizer {
         }
 
         // 2. 处理 BARE_LATEX_MULTI (命令 + 可选大括号组 + 可选下标/上标)
-        val multiPattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN, Pattern.COMMENTS)
+        val multiPattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN_STR, Pattern.COMMENTS)
         val multiMatcher = multiPattern.matcher(text)
-        val sb = StringBuilder()
-        var lastEnd = 0
-        while (multiMatcher.find()) {
             // 检查是否在受保护区域内
             var protected = false
             for (span in protectedSpans) {
@@ -90,7 +93,7 @@ object LatexNormalizer {
 
         // 处理 BARE_LATEX_CMD_ONLY (仅命令，无下标/上标)
         var result = sb.toString()
-        val cmdOnlyMatcher = CMD_ONLY_PATTERN.matcher(result)
+        val cmdOnlyMatcher = BARE_LATEX_CMD_ONLY_PATTERN.matcher(result)
         val sb2 = StringBuilder()
         var lastEnd2 = 0
         while (cmdOnlyMatcher.find()) {
@@ -126,7 +129,7 @@ object LatexNormalizer {
 
         // 3. 处理裸下标/上标 (BARE_SUBSCRIPT)
         var result2 = sb2.toString()
-        val subMatcher = SUBSCRIPT_PATTERN.matcher(sb2.toString())
+        val subMatcher = BARE_SUBSCRIPT_PATTERN.matcher(sb2.toString())
         val sb3 = StringBuilder()
         var lastEnd3 = 0
         while (subMatcher.find()) {

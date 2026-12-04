@@ -1,6 +1,5 @@
 package com.yiqiu.shirohaquiz.ui.components
 
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -130,6 +129,8 @@ fun AiAnalysisFillPanel(
                 analysis = text,
                 onApply = {
                     onApplyAnalysis(text)
+                    errorText = null
+            }
                     bankId?.let { bid ->
                         onSavePersonalAnalysis?.invoke(question, bid)
                     }
