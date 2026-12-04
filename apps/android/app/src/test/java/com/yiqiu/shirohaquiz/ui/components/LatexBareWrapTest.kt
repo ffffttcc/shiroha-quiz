@@ -109,7 +109,7 @@ class LatexBareWrapTest {
     }
 
     @Test
-    fun `single_char_subscript_wrapped() ` {
+    fun `single_char_subscript_wrapped()` {
         // K_a、H_{1}：单字符下标也应作为公式
         val f1 = formulas("K_a 受体")
         assertTrue("K_a 应为公式：$f1", f1.any { it.contains("K_a") })
@@ -118,7 +118,7 @@ class LatexBareWrapTest {
     }
 
     @Test
-    fun `plain_underscore_text_not_wrapped() ` {
+    fun `plain_underscore_text_not_wrapped()` {
         // file_name、A_ 这类普通文本下划线不应被包成公式
         val f1 = formulas("file_name 文本")
         assertTrue("file_name 不应含公式：$f1", f1.all { !it.contains("file_name") || !it.contains("_") })
