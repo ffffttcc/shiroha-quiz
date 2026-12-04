@@ -33,20 +33,20 @@ class LatexTextRegexTest {
     fun `BARE_LATEX_MULTI_PATTERN compiles`() {
         val p = BARE_LATEX_MULTI_PATTERN
         println("PATTERN MULTI: |$p|")
-        Pattern.compile(p)
+        Pattern.compile(p, Pattern.COMMENTS)
     }
 
     @Test
     fun `diagnose all patterns`() {
         val patterns = mapOf(
-            "CMD" to BARE_LATEX_CMD_PATTERN,
-            "SUB" to BARE_SUBSCRIPT_PATTERN,
-            "MULTI" to BARE_LATEX_MULTI_PATTERN
+            "CMD" to BARE_LATEX_CMD_PATTERN to 0,
+            "SUB" to BARE_SUBSCRIPT_PATTERN to 0,
+            "MULTI" to BARE_LATEX_MULTI_PATTERN to Pattern.COMMENTS
         )
-        for ((name, p) in patterns) {
+        for ((name, p, flags) in patterns) {
             println("DIAG $name: |$p|")
             try {
-                Pattern.compile(p)
+                Pattern.compile(p, flags)
                 println("DIAG $name: COMPILE OK")
             } catch (e: PatternSyntaxException) {
                 println("DIAG $name: COMPILE FAIL - ${e.message}")
@@ -57,7 +57,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_MULTI matches multi-brace commands`() {
-        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN)
+        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN, Pattern.COMMENTS)
         
         // Should match \mathrm{H}_{1}
         assertTrue("Should match \\mathrm{H}_{1}", 
@@ -147,7 +147,7 @@ class LatexTextRegexTest {
 
     @Test
     fun `BARE_LATEX_MULTI does not match plain text`() {
-        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN)
+        val pattern = Pattern.compile(BARE_LATEX_MULTI_PATTERN, Pattern.COMMENTS)
         
         // Should not match plain text without LaTeX commands
         assertFalse("Should not match plain text", pattern.matcher("激动组胺 受体").find())

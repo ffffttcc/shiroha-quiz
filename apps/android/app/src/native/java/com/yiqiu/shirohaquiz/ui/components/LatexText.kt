@@ -121,7 +121,7 @@ internal val BARE_LATEX_CMD_ONLY_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_
 private val BARE_LATEX_CMD = Regex(BARE_LATEX_CMD_PATTERN)
 private val BARE_SUBSCRIPT = Regex(BARE_SUBSCRIPT_PATTERN)
 // Extended pattern to match LaTeX commands with multiple brace groups like \mathrm{H}_{1}
-private val BARE_LATEX_MULTI = Regex(BARE_LATEX_MULTI_PATTERN)
+private val BARE_LATEX_MULTI = Regex("(?x)" + BARE_LATEX_MULTI_PATTERN)
 // LaTeX command with optional braces but NO subscript/superscript
 private val BARE_LATEX_CMD_ONLY = Regex(BARE_LATEX_CMD_ONLY_PATTERN)
 
