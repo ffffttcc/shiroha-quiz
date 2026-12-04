@@ -128,9 +128,6 @@ fun AiAnalysisFillPanel(
             AiAnalysisSuggestionCard(
                 analysis = text,
                 onApply = {
-                    onApplyAnalysis(text)
-                    errorText = null
-            }
                     bankId?.let { bid ->
                         onSavePersonalAnalysis?.invoke(question, bid)
                     }
@@ -168,7 +165,7 @@ private fun AiAnalysisSuggestionCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "AI 结果只写入当前编辑框，仍需手动保存题目。",
+                text = "AI 结果只存为个人补解析，不会改动题库原解析。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -176,14 +173,14 @@ private fun AiAnalysisSuggestionCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ActionPillButton(
                     icon = Icons.Rounded.CheckCircle,
-                    text = "采纳到解析并存个人补解析",
+                    text = "保存为个人补解析",
                     primary = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp),
                     fillWidthContent = true,
                     onClick = {
-                        onApply()
+                        bankId?.let { bid -> onSavePersonalAnalysis?.invoke(question, bid) }
                     }
                 )
             }
