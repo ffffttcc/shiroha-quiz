@@ -109,11 +109,11 @@ internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Z
 // Match LaTeX command with:
 //   - one or more braced groups, optionally followed by subscript/superscript
 //   OR
-//   - subscript/superscript (with optional braced groups before)
+//   - subscript/superscript (with optional preceding braced groups)
 internal val BARE_LATEX_MULTI_PATTERN = """\\[A-Za-z]+(?:
     (?:\s*\{[^{}]*\})+(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))*
   |
-    \s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_]))+
+    (?:\s*\{[^{}]*\})*\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_]))+
 )"""
 // Match LaTeX command with optional braced groups but NO subscript/superscript
 internal val BARE_LATEX_CMD_ONLY_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?![_^])"""
