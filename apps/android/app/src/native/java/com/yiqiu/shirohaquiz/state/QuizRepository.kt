@@ -1556,10 +1556,7 @@ private var appContext: Context? = null
         }
         // 按题型稳定排序：SINGLE→MULTIPLE→JUDGE/CLOZE/BLANK→SHORT
         // sortedBy 是稳定排序，同类型内部保持原有相对顺序（题号/抽取顺序不变）
-        val sortedSelectedItems = selectedItems.sortedWith(compareBy(
-            { QUESTION_TYPE_RANK[item.question.type] ?: 9 },
-            { if (isSharedOptionGroup(item.question.question)) 1 else 0 }
-        ))
+        val sortedSelectedItems = sortByTypeRank(selectedItems) { it.question.type }
         practiceQuestions = sortedSelectedItems.map { it.question }
         practiceQuestionSessionKeys = buildPracticeSessionKeys(sortedSelectedItems)
         practiceSourceLabel = sourceLabel.ifBlank { currentPracticeScopeLabel() }
@@ -5321,9 +5318,7 @@ private var appContext: Context? = null
     private fun normalizeImportedQuestionAssets(question: Question, zipAssets: Map<String, ByteArray>, assetDir: File): Question {
         val convertedQuestionText = convertEmbeddedDataImages(question, assetDir)
         val convertedStructuredImages = convertDataUriQuestionImages(convertedQuestionText, assetDir)
-        val withAssets = remapQuestionAssets(convertedStructuredImages, zipAssets, assetDir)
-
-        return withAssets
+        return remapQuestionAssets(convertedStructuredImages, zipAssets, assetDir)
     }
 
     private fun remapQuestionAssets(question: Question, zipAssets: Map<String, ByteArray>, assetDir: File): Question {
@@ -6052,10 +6047,6 @@ private var appContext: Context? = null
 
     private fun <T> sortByTypeRank(items: List<T>, typeOf: (T) -> QuestionType): List<T> =
         items.sortedBy { QUESTION_TYPE_RANK[typeOf(it)] ?: 9 }
-
-    /** 判断题目是否为 B 型题（题干含「(N-M题共用备选答案)」标记） */
-    private fun isSharedOptionGroup(questionText: String): Boolean =
-        Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(questionText) != null
 
     fun practiceAnsweredCount(): Int = practiceSessionResults.size
 

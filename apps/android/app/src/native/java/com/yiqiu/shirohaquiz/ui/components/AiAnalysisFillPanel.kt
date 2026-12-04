@@ -1,5 +1,6 @@
 package com.yiqiu.shirohaquiz.ui.components
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -173,14 +174,14 @@ private fun AiAnalysisSuggestionCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ActionPillButton(
                     icon = Icons.Rounded.CheckCircle,
-                    text = "保存为个人补解析",
+                    text = "采纳到解析并存个人补解析",
                     primary = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp),
                     fillWidthContent = true,
                     onClick = {
-                        bankId?.let { bid -> onSavePersonalAnalysis?.invoke(question, bid) }
+                        onApply()
                     }
                 )
             }
