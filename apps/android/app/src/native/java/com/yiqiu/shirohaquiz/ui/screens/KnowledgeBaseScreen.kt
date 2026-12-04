@@ -18,7 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -190,8 +190,8 @@ fun KnowledgeBaseScreen(
         AlertDialog(
             onDismissRequest = { newSubjectDialog = false },
             title = { Text("新建科目") },
-            text = {
-                TextField(
+            content = {
+                OutlinedTextField(
                     value = newSubjectName,
                     onValueChange = { newSubjectName = it },
                     label = { Text("科目名称") },
@@ -199,16 +199,21 @@ fun KnowledgeBaseScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             },
-            buttons = {
-                TextButton(onClick = { newSubjectDialog = false; newSubjectName = "" }) { Text("取消") }
+            confirmButton = {
                 TextButton(
                     enabled = newSubjectName.isNotBlank(),
                     onClick = {
-                        subject = newSubjectName
+                        subject = newSubjectName.trim()
                         newSubjectDialog = false
                         newSubjectName = ""
                     }
                 ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    newSubjectDialog = false
+                    newSubjectName = ""
+                }) { Text("取消") }
             }
         )
     }
