@@ -21,7 +21,7 @@ import java.util.regex.Pattern
  */
 object LatexNormalizer {
 
-    // 正则模式字符串常量（用于单测和编译）
+    // 正则模式字符串常量（内部使用，添加 _STR 后缀避免与 companion object 冲突）
     private const val BARE_LATEX_MULTI_PATTERN_STR = """(?x)\\[A-Za-z]+(?:
         (?:\s*\{[^{}]*\})+(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))*
       |
@@ -31,11 +31,11 @@ object LatexNormalizer {
     private const val BARE_SUBSCRIPT_PATTERN_STR = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
     private const val WRAPPED_CONTENT_PATTERN_STR = """\$[^$]*\$|\\\([^)]*\\\)|\\\[[^\]]*\\\]"""
 
-    // 编译后的 Pattern 对象（内部使用）
-    private val BARE_LATEX_MULTI_PATTERN = Pattern.compile(BARE_LATEX_MULTI_PATTERN_STR, Pattern.COMMENTS)
-    private val BARE_LATEX_CMD_ONLY_PATTERN = Pattern.compile(BARE_LATEX_CMD_ONLY_PATTERN_STR)
-    private val BARE_SUBSCRIPT_PATTERN = Pattern.compile(BARE_SUBSCRIPT_PATTERN_STR)
-    private val WRAPPED_CONTENT_PATTERN = Pattern.compile(WRAPPED_CONTENT_PATTERN_STR)
+    // 编译后的 Pattern 对象（内部使用，添加 _OBJ 后缀避免与 companion object 同名常量冲突）
+    private val BARE_LATEX_MULTI_PATTERN_OBJ = Pattern.compile(BARE_LATEX_MULTI_PATTERN_STR, Pattern.COMMENTS)
+    private val BARE_LATEX_CMD_ONLY_PATTERN_OBJ = Pattern.compile(BARE_LATEX_CMD_ONLY_PATTERN_STR)
+    private val BARE_SUBSCRIPT_PATTERN_OBJ = Pattern.compile(BARE_SUBSCRIPT_PATTERN_STR)
+    private val WRAPPED_CONTENT_PATTERN_OBJ = Pattern.compile(WRAPPED_CONTENT_PATTERN_STR)
 
     // 暴露给单测的字符串常量
     companion object {

@@ -29,7 +29,6 @@ import com.yiqiu.shirohaquiz.util.SafeZipReader
 import com.yiqiu.shirohaquiz.security.AiApiKeyStore
 import com.yiqiu.shirohaquiz.security.AiKeyConfiguration
 import com.yiqiu.shirohaquiz.security.SecureSecretStore
-import com.yiqiu.shirohaquiz.importer.util.LatexNormalizer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -5324,18 +5323,7 @@ private var appContext: Context? = null
         val convertedStructuredImages = convertDataUriQuestionImages(convertedQuestionText, assetDir)
         val withAssets = remapQuestionAssets(convertedStructuredImages, zipAssets, assetDir)
 
-        // 规范化 LaTeX 裸命令：将未包裹的 LaTeX 命令及其下标/上标整体包裹为 $...$
-        val normalizedQuestion = LatexNormalizer.normalizeLatexBare(withAssets.question)
-        val normalizedOptions = withAssets.options.map { option ->
-            option.copy(text = LatexNormalizer.normalizeLatexBare(option.text))
-        }
-        val normalizedAnalysis = LatexNormalizer.normalizeLatexBare(withAssets.analysis)
-
-        return withAssets.copy(
-            question = normalizedQuestion,
-            options = normalizedOptions,
-            analysis = normalizedAnalysis
-        )
+        return withAssets
     }
 
     private fun remapQuestionAssets(question: Question, zipAssets: Map<String, ByteArray>, assetDir: File): Question {
