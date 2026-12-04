@@ -97,7 +97,7 @@ class LatexBareWrapTest {
     }
 
     @Test
-    fun `command_with_braced_subscript_wrapped_as_one_formula()` {
+    fun command_with_braced_subscript_wrapped_as_one_formula() {
         // \alpha_{2}、\beta_{1}、\mathbb{N}_{M}：命令 + 花括号下标应作为一个公式整体，不含裸 _{
         val cases = listOf("\\alpha_{2}受体", "\\beta_{1}受体", "\\mathbb{N}_{M}受体")
         for (raw in cases) {
@@ -109,7 +109,7 @@ class LatexBareWrapTest {
     }
 
     @Test
-    fun `single_char_subscript_wrapped()` {
+    fun single_char_subscript_wrapped() {
         // K_a、H_{1}：单字符下标也应作为公式
         val f1 = formulas("K_a 受体")
         assertTrue("K_a 应为公式：$f1", f1.any { it.contains("K_a") })
@@ -118,7 +118,7 @@ class LatexBareWrapTest {
     }
 
     @Test
-    fun `plain_underscore_text_not_wrapped()` {
+    fun plain_underscore_text_not_wrapped() {
         // file_name、A_ 这类普通文本下划线不应被包成公式
         val f1 = formulas("file_name 文本")
         assertTrue("file_name 不应含公式：$f1", f1.all { !it.contains("file_name") || !it.contains("_") })
