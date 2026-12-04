@@ -3472,6 +3472,10 @@ fun PracticeScreen(
             }
             Spacer(Modifier.height(12.dp))
             val questionRawText = QuizRepository.displayQuestionText(question)
+            val sharedOptionGroupKeyValue = sharedOptionGroupKey(questionRawText)
+            val isSharedGroupFollower = sharedOptionGroupKeyValue != null && practiceQuestions.indexOfFirst { q ->
+                q.id != question.id && sharedOptionGroupKey(QuizRepository.displayQuestionText(q)) == sharedOptionGroupKeyValue
+            } >= 0
             val questionProgressText = if (isBatchPractice) {
                 "第 $batchGroupNumber 组，第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex - batchGroupStart + 1} / $batchGroupTotal 题"
             } else {
@@ -3503,6 +3507,8 @@ fun PracticeScreen(
             }
             Spacer(Modifier.height(18.dp))
 
+            var sharedOptionsExpanded by remember(question.id) { mutableStateOf(false) }
+
             when (question.type) {
                 QuestionType.CLOZE -> {
                     Box(modifier = Modifier.fillMaxWidth().questionInkLayer(questionInk, "cloze")) {
@@ -3518,41 +3524,53 @@ fun PracticeScreen(
                 QuestionType.SINGLE,
                 QuestionType.MULTIPLE,
                 QuestionType.JUDGE -> {
-                    displayOptions.forEach { option ->
-                        Box(modifier = Modifier.fillMaxWidth().questionInkLayer(questionInk, "option:${option.originalKey}")) {
-                        QuizOptionCard(
-                            label = option.displayKey,
-                            text = option.text,
-                            selected = displayedSelection.any { it.trim().equals(option.originalKey, ignoreCase = true) },
-                            resultStyle = practiceOptionResultStyle(
-                                optionKey = option.originalKey,
-                                correctAnswers = effectiveCorrectAnswersForDisplay,
-                                result = effectiveResult,
-                                revealAnswer = isReciteMode
-                            ),
-                            onClick = {
-                                if (!isSubmitted && !isReciteMode) {
-                                    val isInstantAutoSubmitQuestion = question.type == QuestionType.SINGLE || question.type == QuestionType.JUDGE
-                                    val shouldAutoSubmitInstant = !isBatchPractice &&
-                                        QuizRepository.practiceAutoSubmitEnabled &&
-                                        isInstantAutoSubmitQuestion
-                                    val shouldBatchAutoNext = isBatchBeforeSubmit &&
-                                        QuizRepository.practiceBatchAutoNextEnabled &&
-                                        isInstantAutoSubmitQuestion
-                                    QuizRepository.toggleAnswer(
-                                        key = option.originalKey,
-                                        multiple = question.type == QuestionType.MULTIPLE
-                                    )
-                                    if (shouldAutoSubmitInstant) {
-                                        submitCurrentPracticeQuestion()
-                                    } else if (shouldBatchAutoNext) {
-                                        scheduleBatchAutoNextAfterSelect(currentSessionKey, QuizRepository.practiceIndex)
-                                    }
+                    if (isSharedGroupFollower && !sharedOptionsExpanded) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("选项同第 ${sharedOptionGroupKeyValue?.substringAfter('|') ?: ""} 题（共用备选答案）")
+                                Spacer(Modifier.height(8.dp))
+                                TextButton(onClick = { sharedOptionsExpanded = true }) {
+                                    Text("展开选项")
                                 }
                             }
-                        )
                         }
-                        Spacer(Modifier.height(if (QuizRepository.compactOptionsEnabled) 8.dp else 10.dp))
+                    } else {
+                        displayOptions.forEach { option ->
+                            Box(modifier = Modifier.fillMaxWidth().questionInkLayer(questionInk, "option:${option.originalKey}")) {
+                            QuizOptionCard(
+                                label = option.displayKey,
+                                text = option.text,
+                                selected = displayedSelection.any { it.trim().equals(option.originalKey, ignoreCase = true) },
+                                resultStyle = practiceOptionResultStyle(
+                                    optionKey = option.originalKey,
+                                    correctAnswers = effectiveCorrectAnswersForDisplay,
+                                    result = effectiveResult,
+                                    revealAnswer = isReciteMode
+                                ),
+                                onClick = {
+                                    if (!isSubmitted && !isReciteMode) {
+                                        val isInstantAutoSubmitQuestion = question.type == QuestionType.SINGLE || question.type == QuestionType.JUDGE
+                                        val shouldAutoSubmitInstant = !isBatchPractice &&
+                                            QuizRepository.practiceAutoSubmitEnabled &&
+                                            isInstantAutoSubmitQuestion
+                                        val shouldBatchAutoNext = isBatchBeforeSubmit &&
+                                            QuizRepository.practiceBatchAutoNextEnabled &&
+                                            isInstantAutoSubmitQuestion
+                                        QuizRepository.toggleAnswer(
+                                            key = option.originalKey,
+                                            multiple = question.type == QuestionType.MULTIPLE
+                                        )
+                                        if (shouldAutoSubmitInstant) {
+                                            submitCurrentPracticeQuestion()
+                                        } else if (shouldBatchAutoNext) {
+                                            scheduleBatchAutoNextAfterSelect(currentSessionKey, QuizRepository.practiceIndex)
+                                        }
+                                    }
+                                }
+                            )
+                            }
+                            Spacer(Modifier.height(if (QuizRepository.compactOptionsEnabled) 8.dp else 10.dp))
+                        }
                     }
                 }
 
@@ -4036,5 +4054,11 @@ fun PracticeScreen(
             )
         }
     }
+    }
+
+    /** 从题干解析共用备选答案的组键 "N-M"；无标记返回 null。 */
+    private fun sharedOptionGroupKey(text: String): String? {
+        val m = Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(text) ?: return null
+        return "${m.groupValues[1]}-${m.groupValues[2]}"
     }
 }
