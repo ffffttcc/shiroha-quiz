@@ -3509,13 +3509,13 @@ fun PracticeScreen(
                     q.id != question.id && sharedOptionGroupKey(QuizRepository.displayQuestionText(q), sharedBankId) == sharedGroupKey
                 }
             } else -1
-            val isSharedFolded = sharedGroupKey != null && sharedGroupIndex >= 0 && optionExpanded[sharedGroupKey] != true
+            val isSharedFolded = sharedGroupKey?.let { sharedGroupIndex >= 0 && optionExpanded[it] != true } == true
 
             if (isSharedFolded) {
                 GlassCard {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("选项同第 ${sharedGroupKey.substringAfter('|')} 题（共用备选答案）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        TextButton(onClick = { optionExpanded[sharedGroupKey] = true }) { Text("展开选项") }
+                        Text("选项同第 ${sharedGroupKey?.substringAfter('|') ?: "?"} 题（共用备选答案）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { sharedGroupKey?.let { optionExpanded[it] = true } }) { Text("展开选项") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
