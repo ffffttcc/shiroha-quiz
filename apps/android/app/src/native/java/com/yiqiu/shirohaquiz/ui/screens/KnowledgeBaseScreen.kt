@@ -15,6 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +52,11 @@ fun KnowledgeBaseScreen(
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableStateOf(0) }
+    var expanded by remember { mutableStateOf(false) }
+    var newSubjectDialog by remember { mutableStateOf(false) }
+    var newSubjectName by remember { mutableStateOf("") }
+
+    val allSubjects = (KnowledgeBase.subjects(context) + QuizRepository.banks.map { it.groupName }).distinct()
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -62,7 +71,7 @@ fun KnowledgeBaseScreen(
                     val text = context.contentResolver.openInputStream(uri)?.use {
                         it.readBytes().toString(Charsets.UTF_8)
                     } ?: throw IllegalStateException("无法读取该文件")
-                    val (chunks, _) = KnowledgeBase.importDocument(
+                    val result = KnowledgeBase.importDocument(
                         context = context,
                         subject = subject.trim(),
                         title = name,
@@ -71,7 +80,7 @@ fun KnowledgeBaseScreen(
                         apiKey = QuizRepository.aiApiKey,
                         embeddingModel = QuizRepository.aiEmbeddingModel
                     )
-                    "已导入《$name》，切块 $chunks 个"
+                    "已导入《$name》，切块 ${result.chunks} 个，${if (result.vectorized) "已建向量" else "未建向量"}"
                 }
             }
             busy = false
@@ -93,15 +102,37 @@ fun KnowledgeBaseScreen(
         )
 
         GlassCard {
-            Text("导入前先确认 AI 接口可用，且支持 /embeddings（如 text-embedding-3-small）。", style = MaterialTheme.typography.bodySmall)
+            Text("导入不需要 AI 接口：先切块落本地，向量接口不可用时降级为关键词匹配。", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = subject,
-                onValueChange = { subject = it },
-                label = { Text("科目（用于分类，例如 分析化学 / 药理）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "科目：$subject",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    enabled = !busy,
+                    onClick = { expanded = true }
+                ) { Text("选择科目 ▾") }
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                allSubjects.forEach { sub ->
+                    DropdownMenuItem(
+                        text = { Text(sub) },
+                        onClick = { subject = sub; expanded = false }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("＋ 新建科目…") },
+                    onClick = { newSubjectDialog = true; expanded = false }
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
@@ -153,6 +184,33 @@ fun KnowledgeBaseScreen(
         }
 
         TextButton(onClick = onBack) { Text("返回") }
+    }
+
+    if (newSubjectDialog) {
+        AlertDialog(
+            onDismissRequest = { newSubjectDialog = false },
+            title = { Text("新建科目") },
+            text = {
+                TextField(
+                    value = newSubjectName,
+                    onValueChange = { newSubjectName = it },
+                    label = { Text("科目名称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            buttons = {
+                TextButton(onClick = { newSubjectDialog = false; newSubjectName = "" }) { Text("取消") }
+                TextButton(
+                    enabled = newSubjectName.isNotBlank(),
+                    onClick = {
+                        subject = newSubjectName
+                        newSubjectDialog = false
+                        newSubjectName = ""
+                    }
+                ) { Text("确定") }
+            }
+        )
     }
 }
 

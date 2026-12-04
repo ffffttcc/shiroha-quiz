@@ -19,6 +19,7 @@ object KnowledgeBase {
 
     data class DocInfo(val id: String, val title: String, val addedAt: Long, val chunkCount: Int)
     data class Hit(val subject: String, val docTitle: String, val text: String, val score: Float)
+    data class ImportResult(val chunks: Int, val vectorized: Boolean, val docId: String)
 
     private const val CHUNK_SIZE = 600
     private const val CHUNK_OVERLAP = 100
@@ -102,11 +103,9 @@ object KnowledgeBase {
         apiBaseUrl: String,
         apiKey: String,
         embeddingModel: String
-    ): Pair<Int, String> {
+    ): ImportResult {
         val pieces = chunk(text)
         require(pieces.isNotEmpty()) { "文档内容为空，无法导入。" }
-        val vectors = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, pieces)
-        require(vectors.size == pieces.size) { "向量数量与文本块不一致，导入中止。" }
 
         val root = load(context)
         val subjects = root.optJSONObject("subjects") ?: JSONObject().also { root.put("subjects", it) }
@@ -124,7 +123,8 @@ object KnowledgeBase {
                     .put("docId", docId)
                     .put("docTitle", title)
                     .put("text", piece)
-                    .put("vec", encode(vectors[i]))
+                    .put("vec", "")
+                    .put("vectorized", false)
             )
         }
         docs.put(
@@ -133,9 +133,27 @@ object KnowledgeBase {
                 .put("title", title)
                 .put("addedAt", System.currentTimeMillis())
                 .put("chunks", pieces.size)
+                .put("vectorized", false)
         )
         save(context, root)
-        return pieces.size to docId
+
+        // 尝试建向量（失败不抛异常，保持 vectorized=false）
+        var vectorized = false
+        runCatching {
+            val vectors = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, pieces)
+            require(vectors.size == pieces.size) { "向量数量与文本块不一致。" }
+            for (i in pieces.indices) {
+                val c = chunks.optJSONObject(i) ?: continue
+                c.put("vec", encode(vectors[i]))
+                c.put("vectorized", true)
+            }
+            val lastDoc = docs.optJSONObject(docs.length() - 1) ?: return@runCatching
+            lastDoc.put("vectorized", true)
+            save(context, root)
+            vectorized = true
+        }.getOrElse { }
+
+        return ImportResult(pieces.size, vectorized, docId)
     }
 
     fun deleteDocument(context: Context, subject: String, docId: String) {
@@ -159,7 +177,7 @@ object KnowledgeBase {
         save(context, root)
     }
 
-    /** 检索：给定查询文本，先取向量，再按余弦相似度取 topK。 */
+    /** 检索：给定查询文本，先取向量，再按余弦相似度取 topK；向量不可用时降级为中文二元组重叠打分。 */
     fun search(
         context: Context,
         subject: String?,
@@ -174,17 +192,36 @@ object KnowledgeBase {
         val chunks = root.optJSONArray("chunks") ?: return emptyList()
         if (chunks.length() == 0) return emptyList()
         val qVec = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, listOf(query)).firstOrNull()
-            ?: return emptyList()
         val scored = ArrayList<Triple<Float, String, JSONObject>>()
         for (i in 0 until chunks.length()) {
             val c = chunks.optJSONObject(i) ?: continue
             if (subject != null && c.optString("subject") != subject) continue
-            val v = decode(c.optString("vec")) ?: continue
-            scored.add(Triple(cosine(qVec, v), c.optString("text"), c))
+            val score = if (qVec != null) {
+                val v = decode(c.optString("vec")) ?: continue
+                cosine(qVec, v)
+            } else {
+                bigramOverlapScore(query, c.optString("text"))
+            }
+            scored.add(Triple(score, c.optString("text"), c))
         }
         return scored.sortedByDescending { it.first }.take(topK).map {
             Hit(it.third.optString("subject"), it.third.optString("docTitle"), it.second, it.first)
         }
+    }
+
+    /** 中文二元组重叠打分：查询向量不可用时的降级检索。 */
+    private fun bigramOverlapScore(query: String, text: String): Float {
+        val qBigrams = bigrams(query)
+        if (qBigrams.isEmpty()) return 0f
+        val tBigrams = bigrams(text)
+        if (tBigrams.isEmpty()) return 0f
+        return qBigrams.intersect(tBigrams).size.toFloat() / qBigrams.size
+    }
+
+    private fun bigrams(s: String): Set<String> {
+        val out = mutableSetOf<String>()
+        for (i in 0 until s.length - 1) out.add(s.substring(i, i + 2))
+        return out
     }
 
     private fun cosine(a: FloatArray, b: FloatArray): Float {
