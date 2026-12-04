@@ -379,7 +379,8 @@ object ShirohaAiClient {
             val batchNo = batchIndex + 1
             val totalBatches = batches.size
             var lastError: Throwable? = null
-            val batchVecs = runCatching {
+            val batchVecs: List<FloatArray> = runCatching {
+                var attemptVecs: List<FloatArray>? = null
                 for (attempt in 1..3) {
                     try {
                         val body = JSONObject()
@@ -400,13 +401,15 @@ object ShirohaAiClient {
                             val f = FloatArray(vec.length()) { idx -> vec.optDouble(idx, 0.0).toFloat() }
                             vecs.add(f)
                         }
-                        vecs
+                        attemptVecs = vecs
+                        break
                     } catch (e: IOException) {
                         lastError = e
                         if (attempt >= 3) throw e
                         Thread.sleep(attempt * 1000L)
                     }
                 }
+                attemptVecs ?: throw IllegalStateException("未获取到向量")
             }.getOrElse {
                 throw IllegalStateException("网络中断（第 $batchNo/$totalBatches 批失败，已成功 ${out.size} 块）。可再点一次继续，会从断点接着补。")
             }
