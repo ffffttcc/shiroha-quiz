@@ -228,7 +228,7 @@ fun ChapterPracticeScreen(
         GlassCard(contentPadding = 14.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val displayName = selectedBank?.name ?: QuizRepository.activeBank()?.name ?: "未选择"
-                val bookLabel = selectedBank?.bookName.takeIf { it.isNotBlank() }?.let { "《$it》" } ?: ""
+                val bookLabel = selectedBank?.bookName?.takeIf { it.isNotBlank() }?.let { "《$it》" } ?: ""
                 val displayLabel = if (bookLabel.isNotBlank()) "$bookLabel · $displayName" else displayName
                 Text(
                     text = "当前选中：$displayLabel",
