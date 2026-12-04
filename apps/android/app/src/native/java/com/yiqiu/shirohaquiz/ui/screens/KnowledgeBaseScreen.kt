@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,9 @@ fun KnowledgeBaseScreen(
     var expanded by remember { mutableStateOf(false) }
     var newSubjectDialog by remember { mutableStateOf(false) }
     var newSubjectName by remember { mutableStateOf("") }
+
+    var rebuildProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var rebuildingDocId by remember { mutableStateOf<String?>(null) }
 
     val allSubjects = (KnowledgeBase.subjects(context) + QuizRepository.banks.map { it.groupName }).distinct()
 
@@ -164,6 +168,8 @@ fun KnowledgeBaseScreen(
                         Text("（空）", style = MaterialTheme.typography.bodySmall)
                     } else {
                         docs.forEach { doc ->
+                            val isRebuilding = rebuildingDocId == doc.id
+                            val progress = if (isRebuilding) rebuildProgress else null
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -171,14 +177,24 @@ fun KnowledgeBaseScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(doc.title, style = MaterialTheme.typography.bodyMedium)
                                     Text("${doc.chunkCount} 块 ${if (doc.vectorized) "·已建向量" else "·未建向量"}", style = MaterialTheme.typography.bodySmall)
+                                    if (progress != null) {
+                                        Text("重建向量 ${progress.first} / ${progress.second}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                        LinearProgressIndicator(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            progress = progress.first.toFloat() / progress.second
+                                        )
+                                    }
                                 }
                                 TextButton(onClick = {
                                     KnowledgeBase.deleteDocument(context, sub, doc.id)
                                     refreshTick++
                                 }) { Text("删除") }
                                 TextButton(
-                                    enabled = !busy,
+                                    enabled = !busy && !isRebuilding,
                                     onClick = {
+                                        val total = doc.chunkCount
+                                        rebuildingDocId = doc.id
+                                        rebuildProgress = 0 to total
                                         scope.launch {
                                             withContext(Dispatchers.IO) {
                                                 val result = KnowledgeBase.rebuildVectors(
@@ -186,24 +202,32 @@ fun KnowledgeBaseScreen(
                                                     docId = doc.id,
                                                     apiBaseUrl = QuizRepository.aiApiBaseUrl,
                                                     apiKey = QuizRepository.aiApiKey,
-                                                    embeddingModel = QuizRepository.aiEmbeddingModel
-                                                )
-                                                when {
-                                                    result.isSuccess -> {
-                                                        val rb = result.getOrElse { KnowledgeBase.RebuildResult(0, 0) }
-                                                        status = if (rb.remaining > 0) "已为《${doc.title}》补 ${rb.built} 块向量，还剩 ${rb.remaining} 块" else "已为《${doc.title}》补 ${rb.built} 块向量"
-                                                        refreshTick++
+                                                    embeddingModel = QuizRepository.aiEmbeddingModel,
+                                                    onProgress = { done, total ->
+                                                        scope.launch(Dispatchers.Main.immediate) {
+                                                            rebuildProgress = done to total
+                                                        }
                                                     }
-                                                    result.isFailure -> {
-                                                        val e = result.exceptionOrNull()
-                                                        val msg = e?.message ?: "未知错误"
-                                                        status = "重建失败：$msg 可再点一次「重建向量」继续，已完成的不会重算。"
+                                                )
+                                                scope.launch(Dispatchers.Main.immediate) {
+                                                    rebuildingDocId = null
+                                                    rebuildProgress = null
+                                                    when {
+                                                        result.isSuccess -> {
+                                                            val rb = result.getOrElse { KnowledgeBase.RebuildResult(0, 0) }
+                                                            status = if (rb.remaining > 0) "已为《${doc.title}》补 ${rb.built} 块向量，还剩 ${rb.remaining} 块" else "已为《${doc.title}》补 ${rb.built} 块向量"
+                                                        }
+                                                        result.isFailure -> {
+                                                            val e = result.exceptionOrNull()
+                                                            val msg = e?.message ?: "未知错误"
+                                                            status = "重建失败：$msg 可再点一次「重建向量」继续，已完成的不会重算。"
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                ) { Text("重建向量") }
+                                ) { Text(if (isRebuilding) "重建中…" else "重建向量") }
                             }
                         }
                     }

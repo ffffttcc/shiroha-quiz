@@ -159,14 +159,15 @@ object KnowledgeBase {
         return ImportResult(pieces.size, vectorized, docId)
     }
 
-    /** 给已有文档补建向量（断点续传）：只补没有 vec 的 chunk，每批成功后立即写 index.json，中断不丢进度。 */
+    /** 给已有文档补建向量（断点续传）：只补没有 vec 的 chunk，每批成功后立即写 index.json，中断不丢进度。onProgress 在开始前与每批成功后调用。 */
     fun rebuildVectors(
         context: Context,
         docId: String,
         apiBaseUrl: String,
         apiKey: String,
         embeddingModel: String,
-        batchSize: Int = 8
+        batchSize: Int = 8,
+        onProgress: ((done: Int, total: Int) -> Unit)? = null
     ): Result<RebuildResult> {
         val root = load(context)
         val chunks = root.optJSONArray("chunks") ?: return Result.failure(IllegalStateException("没有可用的文本块"))
@@ -193,8 +194,12 @@ object KnowledgeBase {
         val remainingTotal = targetIndices.size
         if (remainingTotal == 0) {
             markDocVectorized(root, context, docId) ?: return Result.failure(IllegalStateException("未找到文档条目：$docId"))
+            onProgress?.invoke(alreadyVecCount, alreadyVecCount)
             return Result.success(RebuildResult(built = 0, remaining = alreadyVecCount))
         }
+
+        // 开始前先上报 (0, total)，让界面立刻有反应
+        onProgress?.invoke(0, remainingTotal)
 
         // 分批处理，每批成功后立即写 index.json
         val batches = texts.chunked(batchSize)
@@ -221,6 +226,7 @@ object KnowledgeBase {
             }
             save(context, root)
             built += batch.size
+            onProgress?.invoke(built, remainingTotal)
         }
 
         // 全部补完后文档 vectorized=true
