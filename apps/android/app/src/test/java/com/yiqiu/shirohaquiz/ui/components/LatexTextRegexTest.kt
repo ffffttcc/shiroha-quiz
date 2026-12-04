@@ -38,10 +38,10 @@ class LatexTextRegexTest {
 
     @Test
     fun `diagnose all patterns`() {
-        val patterns = mapOf(
-            "CMD" to BARE_LATEX_CMD_PATTERN to 0,
-            "SUB" to BARE_SUBSCRIPT_PATTERN to 0,
-            "MULTI" to BARE_LATEX_MULTI_PATTERN to Pattern.COMMENTS
+        val patterns = listOf(
+            Triple("CMD", BARE_LATEX_CMD_PATTERN, 0),
+            Triple("SUB", BARE_SUBSCRIPT_PATTERN, 0),
+            Triple("MULTI", BARE_LATEX_MULTI_PATTERN, Pattern.COMMENTS)
         )
         for ((name, p, flags) in patterns) {
             println("DIAG $name: |$p|")
