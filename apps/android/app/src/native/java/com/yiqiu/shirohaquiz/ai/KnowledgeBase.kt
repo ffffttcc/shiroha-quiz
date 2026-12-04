@@ -142,7 +142,7 @@ object KnowledgeBase {
         // 尝试建向量（失败不抛异常，保持 vectorized=false）
         var vectorized = false
         runCatching {
-            val vectors = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, pieces)
+            val vectors = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, pieces, inputType = "passage")
             require(vectors.size == pieces.size) { "向量数量与文本块不一致。" }
             for (i in pieces.indices) {
                 val c = chunks.optJSONObject(i) ?: continue
@@ -187,7 +187,7 @@ object KnowledgeBase {
 
         // 调用 embedding（IO 线程由调用方负责，这里不加协程）
         val vectors = runCatching {
-            ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, texts)
+            ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, texts, inputType = "passage")
         }.getOrElse { return Result.failure(it) }
 
         if (vectors.size != texts.size) {
@@ -261,7 +261,7 @@ object KnowledgeBase {
         val root = load(context)
         val chunks = root.optJSONArray("chunks") ?: return emptyList()
         if (chunks.length() == 0) return emptyList()
-        val qVec = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, listOf(query)).firstOrNull()
+        val qVec = ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, listOf(query), inputType = "query").firstOrNull()
         val scored = ArrayList<Triple<Float, String, JSONObject>>()
         for (i in 0 until chunks.length()) {
             val c = chunks.optJSONObject(i) ?: continue

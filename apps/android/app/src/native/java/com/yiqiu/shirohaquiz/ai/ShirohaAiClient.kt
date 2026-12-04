@@ -363,6 +363,7 @@ object ShirohaAiClient {
         apiKey: String,
         modelName: String,
         texts: List<String>,
+        inputType: String? = null,
         timeoutSeconds: Int = DEFAULT_AI_TIMEOUT_SECONDS
     ): List<FloatArray> {
         validateConfig(apiBaseUrl, apiKey, modelName)
@@ -376,6 +377,7 @@ object ShirohaAiClient {
             val body = JSONObject()
                 .put("model", modelName.trim())
                 .put("input", JSONArray().also { arr -> batch.forEach { arr.put(it) } })
+            if (inputType != null && modelName.trim().startsWith("nvidia/")) body.put("input_type", inputType)
             val request = AiEndpointPolicy.request(url, apiKey)
                 .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
