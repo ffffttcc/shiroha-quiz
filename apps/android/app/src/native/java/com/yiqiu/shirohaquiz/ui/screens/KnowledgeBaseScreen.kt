@@ -18,7 +18,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -190,8 +189,8 @@ fun KnowledgeBaseScreen(
         AlertDialog(
             onDismissRequest = { newSubjectDialog = false },
             title = { Text("新建科目") },
-            content = {
-                Column(Modifier.fillMaxWidth().padding(24.dp).verticalScroll(rememberScrollState())) {
+            text = {
+                Column(Modifier.fillMaxWidth().padding(24.dp)) {
                     OutlinedTextField(
                         value = newSubjectName,
                         onValueChange = { newSubjectName = it },
@@ -199,28 +198,25 @@ fun KnowledgeBaseScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(
-                            onClick = {
-                                newSubjectDialog = false
-                                newSubjectName = ""
-                            }
-                        ) { Text("取消") }
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            enabled = newSubjectName.isNotBlank(),
-                            onClick = {
-                                subject = newSubjectName.trim()
-                                newSubjectDialog = false
-                                newSubjectName = ""
-                            }
-                        ) { Text("确定") }
-                    }
                 }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newSubjectName.isNotBlank(),
+                    onClick = {
+                        subject = newSubjectName.trim()
+                        newSubjectDialog = false
+                        newSubjectName = ""
+                    }
+                ) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        newSubjectDialog = false
+                        newSubjectName = ""
+                    }
+                ) { Text("取消") }
             }
         )
     }
