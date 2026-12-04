@@ -15,7 +15,7 @@ import java.util.LinkedHashSet
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
-private const val DEFAULT_AI_TIMEOUT_SECONDS = 60
+private const val DEFAULT_AI_TIMEOUT_SECONDS = 120
 
 private fun renderSingleQuestionPrompt(
     systemPrompt: String,
@@ -469,7 +469,7 @@ object ShirohaAiClient {
         } catch (error: IllegalStateException) {
             throw error
         } catch (error: SocketTimeoutException) {
-            throw IllegalStateException("AI 请求超时，请检查网络或适当调大超时秒数。", error)
+            throw IllegalStateException("请求超时（当前 $timeoutSeconds s）。可在 AI 设置里调大超时，或换更快的模型。", error)
         } catch (error: UnknownHostException) {
             throw IllegalStateException("无法连接 AI 接口域名：${error.message.orEmpty()}。请检查地址或网络；HTTP 仅支持回环或内网。", error)
         } catch (error: IOException) {

@@ -457,7 +457,7 @@ object QuizRepository {
         private set
     var aiMaxQuestions by mutableStateOf(20)
         private set
-    var aiTimeoutSeconds by mutableStateOf(60)
+    var aiTimeoutSeconds by mutableStateOf(120)
         private set
     var aiRefactorMaxChars by mutableStateOf(30000)
         private set
@@ -879,7 +879,7 @@ private var appContext: Context? = null
         aiOnlyAnomaly = prefs.getBoolean(KEY_AI_ONLY_ANOMALY, true)
         aiRequireConfirm = prefs.getBoolean(KEY_AI_REQUIRE_CONFIRM, true)
         aiMaxQuestions = prefs.getInt(KEY_AI_MAX_QUESTIONS, 20).coerceIn(5, 100)
-        aiTimeoutSeconds = prefs.getInt(KEY_AI_TIMEOUT_SECONDS, 60).coerceIn(15, 180)
+        aiTimeoutSeconds = prefs.getInt(KEY_AI_TIMEOUT_SECONDS, 120).coerceIn(15, 180)
         aiRefactorMaxChars = prefs.getInt(KEY_AI_REFACTOR_MAX_CHARS, 30000).coerceIn(5000, 80000)
 
         wrongBook.addAll(migratedWrongBook.map(::sanitizeWrongEntry))
