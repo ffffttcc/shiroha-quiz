@@ -2300,6 +2300,8 @@ fun PracticeScreen(
     val practiceQuestions = QuizRepository.activePracticeQuestions()
     val question = QuizRepository.currentPracticeQuestion()
     val result = QuizRepository.practiceLastResult
+    val sharedBankId = QuizRepository.activeBank()?.id
+    val optionExpanded by remember { mutableStateMapOf<String, Boolean>() }
     val isReciteMode = QuizRepository.practiceReciteModeEnabled
     val slashedVersion = QuizRepository.slashedQuestions.joinToString("|") { "${it.bankId}:${it.questionKey}" }
     // 冷启动时范围库可能还是占位对象：题目体交给 preloadPracticeScopeBanks 在 IO 线程解析，
@@ -3501,6 +3503,24 @@ fun PracticeScreen(
                 QuestionImagesBlock(question.images, maxPreviewHeight = 480.dp, showMeta = true)
                 }
             }
+            val sharedGroupKey = sharedOptionGroupKey(questionRawText, sharedBankId)
+            val sharedGroupIndex = if (sharedGroupKey != null) {
+                practiceQuestions.indexOfFirst { q ->
+                    q.id != question.id && sharedOptionGroupKey(QuizRepository.displayQuestionText(q), sharedBankId) == sharedGroupKey
+                }
+            } else -1
+            val isSharedFolded = sharedGroupKey != null && sharedGroupIndex >= 0 && optionExpanded[sharedGroupKey] != true
+
+            if (isSharedFolded) {
+                GlassCard {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("选项同第 ${sharedGroupKey.substringAfter('|')} 题（共用备选答案）", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { optionExpanded[sharedGroupKey] = true }) { Text("展开选项") }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
             Spacer(Modifier.height(18.dp))
 
             when (question.type) {
@@ -3518,7 +3538,10 @@ fun PracticeScreen(
                 QuestionType.SINGLE,
                 QuestionType.MULTIPLE,
                 QuestionType.JUDGE -> {
-                    displayOptions.forEach { option ->
+                    if (isSharedFolded) {
+                        // 共用备选答案题：已在题干后以提示行形式展示，此处不重复铺开选项
+                    } else {
+                        displayOptions.forEach { option ->
                         Box(modifier = Modifier.fillMaxWidth().questionInkLayer(questionInk, "option:${option.originalKey}")) {
                         QuizOptionCard(
                             label = option.displayKey,
@@ -3553,6 +3576,7 @@ fun PracticeScreen(
                         )
                         }
                         Spacer(Modifier.height(if (QuizRepository.compactOptionsEnabled) 8.dp else 10.dp))
+                    }
                     }
                 }
 
@@ -4037,4 +4061,11 @@ fun PracticeScreen(
         }
     }
     }
+}
+
+/** 从题干解析共用备选答案的 N-M 组键；无标记或无 bankId 时返回 null，不折叠。 */
+private fun sharedOptionGroupKey(text: String, bankId: String?): String? {
+    if (bankId.isNullOrBlank()) return null
+    val m = Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(text) ?: return null
+    return "${bankId}|${m.groupValues[1]}-${m.groupValues[2]}"
 }
