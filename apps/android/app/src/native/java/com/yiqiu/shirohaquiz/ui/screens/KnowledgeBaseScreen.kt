@@ -191,29 +191,36 @@ fun KnowledgeBaseScreen(
             onDismissRequest = { newSubjectDialog = false },
             title = { Text("新建科目") },
             content = {
-                OutlinedTextField(
-                    value = newSubjectName,
-                    onValueChange = { newSubjectName = it },
-                    label = { Text("科目名称") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newSubjectName.isNotBlank(),
-                    onClick = {
-                        subject = newSubjectName.trim()
-                        newSubjectDialog = false
-                        newSubjectName = ""
+                Column(Modifier.fillMaxWidth().padding(24.dp).verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = newSubjectName,
+                        onValueChange = { newSubjectName = it },
+                        label = { Text("科目名称") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = {
+                                newSubjectDialog = false
+                                newSubjectName = ""
+                            }
+                        ) { Text("取消") }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            enabled = newSubjectName.isNotBlank(),
+                            onClick = {
+                                subject = newSubjectName.trim()
+                                newSubjectDialog = false
+                                newSubjectName = ""
+                            }
+                        ) { Text("确定") }
                     }
-                ) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    newSubjectDialog = false
-                    newSubjectName = ""
-                }) { Text("取消") }
+                }
             }
         )
     }
