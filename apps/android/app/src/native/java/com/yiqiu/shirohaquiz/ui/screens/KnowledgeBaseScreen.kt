@@ -190,17 +190,14 @@ fun KnowledgeBaseScreen(
                                                 )
                                                 when {
                                                     result.isSuccess -> {
-                                                        status = "已为《${doc.title}》重建 ${result.getOrElse { 0 }} 块向量"
+                                                        val rb = result.getOrElse { KnowledgeBase.RebuildResult(0, 0) }
+                                                        status = if (rb.remaining > 0) "已为《${doc.title}》补 ${rb.built} 块向量，还剩 ${rb.remaining} 块" else "已为《${doc.title}》补 ${rb.built} 块向量"
                                                         refreshTick++
                                                     }
                                                     result.isFailure -> {
                                                         val e = result.exceptionOrNull()
                                                         val msg = e?.message ?: "未知错误"
-                                                        status = if (msg.contains("API", ignoreCase = true) || msg.contains("api", ignoreCase = true)) {
-                                                            "重建失败：$msg（请到 AI 设置填写接口地址）"
-                                                        } else {
-                                                            "重建失败：$msg"
-                                                        }
+                                                        status = "重建失败：$msg 可再点一次「重建向量」继续，已完成的不会重算。"
                                                     }
                                                 }
                                             }

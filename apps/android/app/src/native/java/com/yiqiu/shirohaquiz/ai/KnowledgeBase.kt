@@ -21,6 +21,7 @@ object KnowledgeBase {
     data class DocInfo(val id: String, val title: String, val addedAt: Long, val chunkCount: Int, val vectorized: Boolean = false)
     data class Hit(val subject: String, val docTitle: String, val text: String, val score: Float)
     data class ImportResult(val chunks: Int, val vectorized: Boolean, val docId: String)
+    data class RebuildResult(val built: Int, val remaining: Int)
 
     private const val CHUNK_SIZE = 600
     private const val CHUNK_OVERLAP = 100
@@ -158,59 +159,76 @@ object KnowledgeBase {
         return ImportResult(pieces.size, vectorized, docId)
     }
 
-    /** 给已有文档补建向量：取该 docId 的所有 chunk 文本 → embedTexts → 成功写回 vec 并置 vectorized=true。失败返回 failure，不动已有文本块。 */
+    /** 给已有文档补建向量（断点续传）：只补没有 vec 的 chunk，每批成功后立即写 index.json，中断不丢进度。 */
     fun rebuildVectors(
         context: Context,
         docId: String,
         apiBaseUrl: String,
         apiKey: String,
-        embeddingModel: String
-    ): Result<Int> {
+        embeddingModel: String,
+        batchSize: Int = 8
+    ): Result<RebuildResult> {
         val root = load(context)
         val chunks = root.optJSONArray("chunks") ?: return Result.failure(IllegalStateException("没有可用的文本块"))
 
-        // 收集该 docId 的所有非空 chunk（索引 + 文本）
+        // 收集该 docId 且尚未建向量的 chunk（vec 为空的才重算，已有 vec 的跳过）
         val targetIndices = mutableListOf<Int>()
         val texts = mutableListOf<String>()
+        var alreadyVecCount = 0
         for (i in 0 until chunks.length()) {
             val c = chunks.optJSONObject(i) ?: continue
             if (c.optString("docId") == docId) {
-                val text = c.optString("text")
-                if (text.isNotBlank()) {
-                    targetIndices.add(i)
-                    texts.add(text)
+                if (c.optString("vec").isBlank()) {
+                    val text = c.optString("text")
+                    if (text.isNotBlank()) {
+                        targetIndices.add(i)
+                        texts.add(text)
+                    }
+                } else {
+                    alreadyVecCount++
                 }
             }
         }
 
-        if (targetIndices.isEmpty()) return Result.failure(IllegalStateException("没有可用的文本块"))
-
-        // 调用 embedding（IO 线程由调用方负责，这里不加协程）
-        val vectors = runCatching {
-            ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, texts, inputType = "passage")
-        }.getOrElse { return Result.failure(it) }
-
-        if (vectors.size != texts.size) {
-            return Result.failure(IllegalStateException("向量数量与文本块不一致：期望 ${texts.size}，实际 ${vectors.size}"))
+        val remainingTotal = targetIndices.size
+        if (remainingTotal == 0) {
+            markDocVectorized(root, context, docId) ?: return Result.failure(IllegalStateException("未找到文档条目：$docId"))
+            return Result.success(RebuildResult(built = 0, remaining = alreadyVecCount))
         }
 
-        // 写回 vec 并置 vectorized=true
-        for (i in targetIndices.indices) {
-            val c = chunks.optJSONObject(targetIndices[i]) ?: continue
-            c.put("vec", encode(vectors[i]))
-            c.put("vectorized", true)
+        // 分批处理，每批成功后立即写 index.json
+        val batches = texts.chunked(batchSize)
+        var built = 0
+        batches.forEachIndexed { batchIndex, batch ->
+            val batchNo = batchIndex + 1
+            val totalBatches = batches.size
+            val batchVecs = runCatching {
+                ShirohaAiClient.embedTexts(apiBaseUrl, apiKey, embeddingModel, batch, inputType = "passage", batchSize = batchSize)
+            }.getOrElse {
+                return Result.failure(IllegalStateException("网络中断（第 $batchNo/$totalBatches 批失败，已成功 $built 块）。可再点一次继续，会从断点接着补。"))
+            }
+
+            if (batchVecs.size != batch.size) {
+                return Result.failure(IllegalStateException("向量数量不匹配：期望 ${batch.size}，实际 ${batchVecs.size}"))
+            }
+
+            // 立即写回本批次并落盘
+            for (i in batch.indices) {
+                val chunkIdx = targetIndices[batchIndex * batchSize + i]
+                val c = chunks.optJSONObject(chunkIdx) ?: continue
+                c.put("vec", encode(batchVecs[i]))
+                c.put("vectorized", true)
+            }
+            save(context, root)
+            built += batch.size
         }
 
-        // 更新文档条目的 vectorized=true
+        // 全部补完后文档 vectorized=true
         val subjects = root.optJSONObject("subjects") ?: return Result.failure(IllegalStateException("没有科目数据"))
         var docFound = false
-        val subjectNames = mutableListOf<String>()
-        val keysIter = subjects.keys()
-        while (keysIter.hasNext()) subjectNames.add(keysIter.next())
-
-        for (subjName in subjectNames) {
-            val subjectObj = subjects.optJSONObject(subjName) ?: continue
-            val docs = subjectObj.optJSONArray("docs") ?: continue
+        subjects.keys().forEach { subjName ->
+            val subjectObj = subjects.optJSONObject(subjName) ?: return@forEach
+            val docs = subjectObj.optJSONArray("docs") ?: return@forEach
             for (i in 0 until docs.length()) {
                 val d = docs.optJSONObject(i) ?: continue
                 if (d.optString("id") == docId) {
@@ -221,9 +239,26 @@ object KnowledgeBase {
         }
 
         if (!docFound) return Result.failure(IllegalStateException("未找到文档条目：$docId"))
-
         save(context, root)
-        return Result.success(targetIndices.size)
+        return Result.success(RebuildResult(built = built, remaining = alreadyVecCount))
+    }
+
+    private fun markDocVectorized(root: JSONObject, context: Context, docId: String): Boolean {
+        val subjects = root.optJSONObject("subjects") ?: return false
+        var found = false
+        subjects.keys().forEach { subjName ->
+            val subjectObj = subjects.optJSONObject(subjName) ?: return@forEach
+            val docs = subjectObj.optJSONArray("docs") ?: return@forEach
+            for (i in 0 until docs.length()) {
+                val d = docs.optJSONObject(i) ?: continue
+                if (d.optString("id") == docId) {
+                    d.put("vectorized", true)
+                    found = true
+                }
+            }
+        }
+        if (found) save(context, root)
+        return found
     }
 
     fun deleteDocument(context: Context, subject: String, docId: String) {

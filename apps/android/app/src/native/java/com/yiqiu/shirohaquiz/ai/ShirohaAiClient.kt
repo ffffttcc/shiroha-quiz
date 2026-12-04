@@ -364,6 +364,7 @@ object ShirohaAiClient {
         modelName: String,
         texts: List<String>,
         inputType: String? = null,
+        batchSize: Int = 8,
         timeoutSeconds: Int = DEFAULT_AI_TIMEOUT_SECONDS
     ): List<FloatArray> {
         validateConfig(apiBaseUrl, apiKey, modelName)
@@ -373,24 +374,43 @@ object ShirohaAiClient {
         val url = chatUrl.newBuilder().encodedPath(embedPath).build()
         val client = AiEndpointPolicy.client(url, timeoutSeconds.coerceIn(15, 180) * 1000L)
         val out = ArrayList<FloatArray>(texts.size)
-        texts.chunked(16).forEach { batch ->
-            val body = JSONObject()
-                .put("model", modelName.trim())
-                .put("input", JSONArray().also { arr -> batch.forEach { arr.put(it) } })
-            if (inputType != null && modelName.trim().startsWith("nvidia/")) body.put("input_type", inputType)
-            val request = AiEndpointPolicy.request(url, apiKey)
-                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
-            val (code, text) = client.newCall(request).execute().use { it.code to it.body?.string().orEmpty() }
-            if (code !in 200..299) throw IllegalStateException(formatHttpError(code, text))
-            val arr = JSONObject(text).optJSONArray("data")
-                ?: throw IllegalStateException("向量接口没有返回 data，请确认模型支持 /embeddings。")
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val vec = obj.optJSONArray("embedding") ?: continue
-                val f = FloatArray(vec.length()) { idx -> vec.optDouble(idx, 0.0).toFloat() }
-                out.add(f)
+        val batches = texts.chunked(batchSize)
+        batches.forEachIndexed { batchIndex, batch ->
+            val batchNo = batchIndex + 1
+            val totalBatches = batches.size
+            var lastError: Throwable? = null
+            val batchVecs = runCatching {
+                for (attempt in 1..3) {
+                    try {
+                        val body = JSONObject()
+                            .put("model", modelName.trim())
+                            .put("input", JSONArray().also { arr -> batch.forEach { arr.put(it) } })
+                        if (inputType != null && modelName.trim().startsWith("nvidia/")) body.put("input_type", inputType)
+                        val request = AiEndpointPolicy.request(url, apiKey)
+                            .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                            .build()
+                        val (code, text) = client.newCall(request).execute().use { it.code to it.body?.string().orEmpty() }
+                        if (code !in 200..299) throw IllegalStateException(formatHttpError(code, text))
+                        val arr = JSONObject(text).optJSONArray("data")
+                            ?: throw IllegalStateException("向量接口没有返回 data，请确认模型支持 /embeddings。")
+                        val vecs = ArrayList<FloatArray>(batch.size)
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            val vec = obj.optJSONArray("embedding") ?: continue
+                            val f = FloatArray(vec.length()) { idx -> vec.optDouble(idx, 0.0).toFloat() }
+                            vecs.add(f)
+                        }
+                        vecs
+                    } catch (e: IOException) {
+                        lastError = e
+                        if (attempt >= 3) throw e
+                        Thread.sleep(attempt * 1000L)
+                    }
+                }
+            }.getOrElse {
+                throw IllegalStateException("网络中断（第 $batchNo/$totalBatches 批失败，已成功 ${out.size} 块）。可再点一次继续，会从断点接着补。")
             }
+            out.addAll(batchVecs)
         }
         return out
     }
