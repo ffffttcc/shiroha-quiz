@@ -1556,7 +1556,12 @@ private var appContext: Context? = null
         }
         // 按题型稳定排序：SINGLE→MULTIPLE→JUDGE/CLOZE/BLANK→SHORT
         // sortedBy 是稳定排序，同类型内部保持原有相对顺序（题号/抽取顺序不变）
-        val sortedSelectedItems = sortByTypeRank(selectedItems) { it.question.type }
+        val sortedSelectedItems = selectedItems.sortedWith(compareBy(
+            { item ->
+                val baseRank = QUESTION_TYPE_RANK[item.question.type] ?: 9
+                Pair(baseRank, if (isSharedOptionGroup(item.question.question)) 1 else 0)
+            }
+        ))
         practiceQuestions = sortedSelectedItems.map { it.question }
         practiceQuestionSessionKeys = buildPracticeSessionKeys(sortedSelectedItems)
         practiceSourceLabel = sourceLabel.ifBlank { currentPracticeScopeLabel() }
@@ -6047,6 +6052,10 @@ private var appContext: Context? = null
 
     private fun <T> sortByTypeRank(items: List<T>, typeOf: (T) -> QuestionType): List<T> =
         items.sortedBy { QUESTION_TYPE_RANK[typeOf(it)] ?: 9 }
+
+    /** 判断题目是否为 B 型题（题干含「(N-M题共用备选答案)」标记） */
+    private fun isSharedOptionGroup(questionText: String): Boolean =
+        Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(questionText) != null
 
     fun practiceAnsweredCount(): Int = practiceSessionResults.size
 

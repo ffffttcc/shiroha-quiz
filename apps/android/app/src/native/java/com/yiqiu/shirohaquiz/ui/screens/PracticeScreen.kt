@@ -3453,7 +3453,7 @@ fun PracticeScreen(
                         if (isBatchPractice) "第 $batchGroupNumber 组 · ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex - batchGroupStart + 1} / $batchGroupTotal 题" else "第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex + 1} / ${practiceQuestions.size} 题",
                         selected = true
                     )
-                    CompactPracticeChip(typeLabel(question.type))
+                    CompactPracticeChip(if (sharedOptionGroupKey(QuizRepository.displayQuestionText(question)) != null) "共用备选答案" else typeLabel(question.type))
                     if (isReciteMode) CompactPracticeChip("背题模式", selected = true)
                     if (isBatchSubmitted && batchReviewWrongOnly) CompactPracticeChip("只看错题", selected = true)
                 }
@@ -3486,7 +3486,7 @@ fun PracticeScreen(
                 modifier = (if (QuizRepository.screenReaderAssistEnabled) {
                     Modifier.semantics {
                         liveRegion = LiveRegionMode.Polite
-                        contentDescription = "$questionProgressText，${typeLabel(question.type)}。$questionRawText"
+                        contentDescription = "$questionProgressText，${if (sharedOptionGroupKey(questionRawText) != null) "共用备选答案" else typeLabel(question.type)}。$questionRawText"
                     }
                 } else {
                     Modifier
@@ -4055,6 +4055,7 @@ fun PracticeScreen(
         }
     }
     }
+
 /** 从题干解析共用备选答案的组键 "N-M"；无标记返回 null。 */
 private fun sharedOptionGroupKey(text: String): String? {
     val m = Regex("""[（(]\s*(\d+)\s*[-–~]\s*(\d+)\s*题共用备选答案\s*[）)]""").find(text) ?: return null
