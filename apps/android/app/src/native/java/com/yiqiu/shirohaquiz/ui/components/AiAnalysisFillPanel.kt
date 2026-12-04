@@ -34,7 +34,9 @@ import com.yiqiu.shirohaquiz.state.QuizRepository
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaColors
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaDimens
 import com.yiqiu.shirohaquiz.ui.theme.ShirohaRadius
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -50,7 +52,9 @@ fun AiAnalysisFillPanel(
 ) {
     if (!enabled) return
 
-    val scope = rememberCoroutineScope()
+    // 用不随页面销毁而取消的 scope：换题/退出页面时请求仍继续，完成后直接落库
+    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    val ctx = LocalContext.current
     var loading by remember(question.id, currentAnalysis) { mutableStateOf(false) }
     var suggestion by remember(question.id) { mutableStateOf<String?>(null) }
     var errorText by remember(question.id) { mutableStateOf<String?>(null) }
@@ -111,6 +115,13 @@ fun AiAnalysisFillPanel(
                                 }
                             }.onFailure { error ->
                                 errorText = error.message ?: "请检查接口配置或网络。"
+                            }
+                            // 页面可能已被销毁：只要拿到结果就直接写个人补解析，不依赖界面回调
+                            val doneText = suggestion.orEmpty().trim()
+                            if (doneText.isNotBlank() && bankId != null) {
+                                runCatching {
+                                    QuizRepository.updateQuestion(ctx, bankId, question.copy(personalAnalysis = doneText))
+                                }
                             }
                             loading = false
                         }
