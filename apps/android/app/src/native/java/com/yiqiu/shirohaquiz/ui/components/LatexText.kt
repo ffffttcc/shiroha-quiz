@@ -105,7 +105,7 @@ sealed class Segment {
 // Regex patterns for detecting LaTeX commands in plain text
 // These are exposed as pattern strings for unit testing
 internal val BARE_LATEX_CMD_PATTERN = """\\[A-Za-z]+"""
-internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9]))+"""
+internal val BARE_SUBSCRIPT_PATTERN = """[A-Za-z0-9]+(?:\s*[_^](?:\{[^}]*\}|[A-Za-z0-9](?![A-Za-z0-9_])))+"""
 internal val BARE_LATEX_MULTI_PATTERN = """\\[A-Za-z]+(?:\s*\{[^{}]*\})*(?:\s*[_^](?:\{[^{}]*\}|[A-Za-z0-9]))*"""
 
 private val BARE_LATEX_CMD = Regex(BARE_LATEX_CMD_PATTERN)
