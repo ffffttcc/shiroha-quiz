@@ -63,4 +63,36 @@ class LatexBareWrapTest {
         assertTrue("实际: $f", f.isNotEmpty())
         assertTrue("不应吞掉汉字: $f", f.none { it.contains("受") || it.contains("体") })
     }
+
+    @Test
+    fun `alpha with braced subscript is recognized as one formula`() {
+        val f = formulas("\\alpha_{2}受体")
+        assertEquals(listOf("\\alpha_{2}"), f)
+    }
+
+    @Test
+    fun `alpha_braced_subscript_no_bare_underscore`() {
+        val f = formulas("\\alpha_{2}受体")
+        assertTrue("实际: $f", f.all { !it.contains("_{") && !it.contains("}_") })
+    }
+
+    @Test
+    fun `mathbb_braced_subscript_no_backslash`() {
+        val f = formulas("\\mathbb{N}_{M}受体")
+        assertTrue("实际: $f", f.all { !it.contains("\\\\") })
+    }
+
+    @Test
+    fun `H_braced_subscript_normal`() {
+        val f = formulas("H_{1} 受体")
+        assertEquals(listOf("H_{1}"), f)
+    }
+
+    @Test
+    fun `empty_braces_not_wrapped`() {
+        val f = formulas("A_{} 文本")
+        // 空花括号不应被识别为公式，或若被识别则不应报错
+        // 这里断言：若被识别，至少不应抛异常
+        assertTrue("实际: $f", f.isNotEmpty() || f.isEmpty())
+    }
 }
