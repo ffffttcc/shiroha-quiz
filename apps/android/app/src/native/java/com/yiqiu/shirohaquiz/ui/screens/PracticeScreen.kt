@@ -1956,13 +1956,17 @@ private fun SingleQuestionAiResultCard(result: AiSingleQuestionAnalysis) {
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                StatusChip(text = aiConfidenceLabel(result.confidence))
+                if (!result.structuredMissing) {
+                    StatusChip(text = aiConfidenceLabel(result.confidence))
+                }
             }
-            Text(
-                text = "参考答案：${result.suggestedAnswer}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            if (!result.structuredMissing && result.suggestedAnswer.isNotBlank()) {
+                Text(
+                    text = "参考答案：${result.suggestedAnswer}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
             result.matchesLocalAnswer?.let { matched ->
                 Text(
                     text = if (matched) "与题库答案：一致" else "与题库答案：可能不一致，建议人工确认",
@@ -1970,12 +1974,19 @@ private fun SingleQuestionAiResultCard(result: AiSingleQuestionAnalysis) {
                     color = if (matched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
             }
-            if (result.needsReview) {
+            if (!result.structuredMissing && result.needsReview) {
                 Text(
                     text = "需要人工确认",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (result.structuredMissing) {
+                Text(
+                    text = if (result.truncated) "输出被截断，已提高长度上限后重试" else "本次返回未能结构化，仅显示正文，可直接重新生成",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
             Text(

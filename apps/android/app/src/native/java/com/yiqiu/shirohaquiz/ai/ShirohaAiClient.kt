@@ -76,7 +76,11 @@ data class AiSingleQuestionAnalysis(
     val analysis: String,
     val confidence: String,
     val needsReview: Boolean,
-    val warning: String
+    val warning: String,
+    /** 结构化字段缺失（JSON 解析失败/截断降级）：UI 不得渲染参考答案、置信度、需审核等占位行。 */
+    val structuredMissing: Boolean = false,
+    /** 响应被长度截断（finish_reason=length）：UI 提示语需体现。 */
+    val truncated: Boolean = false
 )
 
 data class AiSingleQuestionConversationMessage(
@@ -181,6 +185,7 @@ object ShirohaAiClient {
         timeoutSeconds: Int = DEFAULT_AI_TIMEOUT_SECONDS
     ): AiSingleQuestionAnalysis {
         validateConfig(apiBaseUrl, apiKey, modelName)
+        val finishReason = mutableListOf<String?>()
         val content = requestChatCompletion(
             apiBaseUrl = apiBaseUrl,
             apiKey = apiKey,
@@ -198,9 +203,10 @@ object ShirohaAiClient {
                 .put("note", "AI 结果只用于练习复盘参考，不会自动修改题库答案或解析。")
                 .toString(),
             timeoutSeconds = timeoutSeconds.coerceIn(15, 180),
-            maxTokens = 1200
+            maxTokens = 3500,
+            finishReasonOut = finishReason
         )
-        return parseSingleQuestionAnalysis(content, question.id)
+        return parseSingleQuestionAnalysis(content, question.id, finishReason.firstOrNull())
     }
 
     fun followUpSingleQuestion(
@@ -492,7 +498,8 @@ object ShirohaAiClient {
         systemPrompt: String,
         userPayload: String,
         timeoutSeconds: Int,
-        maxTokens: Int? = null
+        maxTokens: Int? = null,
+        finishReasonOut: MutableList<String?>? = null
     ): String {
         val endpoint = AiEndpointPolicy.endpoint(apiBaseUrl)
         val timeoutMillis = timeoutSeconds.coerceIn(15, 180) * 1000
@@ -527,6 +534,10 @@ object ShirohaAiClient {
                 ?: throw IllegalStateException("AI 接口没有返回 choices，请检查模型名称或接口兼容性。")
             val message = first.optJSONObject("message")
             val content = message?.optString("content").orEmpty()
+            finishReasonOut?.add(
+                first.optString("finish_reason").takeIf { it.isNotBlank() }
+                    ?: message?.optString("finish_reason").takeIf { it.isNotBlank() }
+            )
             if (content.isBlank()) {
                 throw IllegalStateException("AI 接口返回内容为空，请检查模型是否支持 chat/completions。")
             }
@@ -688,15 +699,17 @@ object ShirohaAiClient {
         }
     }
 
-    private fun parseSingleQuestionAnalysis(content: String, fallbackQuestionId: String): AiSingleQuestionAnalysis {
+    private fun parseSingleQuestionAnalysis(content: String, fallbackQuestionId: String, finishReason: String?): AiSingleQuestionAnalysis {
         val root = extractJsonObjectOrNull(content)?.let { JSONObject(it) } ?: return AiSingleQuestionAnalysis(
             questionId = fallbackQuestionId,
-            suggestedAnswer = "无法判断",
+            suggestedAnswer = "",
             matchesLocalAnswer = null,
             analysis = content.trim().ifBlank { "AI 未返回有效解析。" } + "\n（结构化字段缺失，仅正文可用）",
-            confidence = "LOW",
+            confidence = "MEDIUM",
             needsReview = true,
-            warning = "AI 返回非 JSON，仅正文可用"
+            warning = if (finishReason == "length") "输出被截断，已提高长度上限后重试" else "AI 返回非 JSON，仅正文可用",
+            structuredMissing = true,
+            truncated = finishReason == "length"
         )
         val answerJson = root.optJSONArray("suggestedAnswer")
         val suggestedAnswer = if (answerJson != null) {
@@ -707,17 +720,20 @@ object ShirohaAiClient {
         } else {
             root.optString("suggestedAnswer").trim()
         }
+        val missing = suggestedAnswer.isBlank()
         val hasMatchField = root.has("matchesLocalAnswer") && !root.isNull("matchesLocalAnswer")
         val matchesLocalAnswer = if (hasMatchField) root.optBoolean("matchesLocalAnswer") else null
         val confidence = root.optString("confidence", "MEDIUM").trim().uppercase().ifBlank { "MEDIUM" }
         return AiSingleQuestionAnalysis(
             questionId = root.optString("questionId", fallbackQuestionId).ifBlank { fallbackQuestionId },
-            suggestedAnswer = suggestedAnswer.ifBlank { "无法判断" },
+            suggestedAnswer = suggestedAnswer.takeIf { it.isNotBlank() }.orEmpty(),
             matchesLocalAnswer = matchesLocalAnswer,
             analysis = root.optString("analysis").trim().ifBlank { "AI 未返回有效解析。" },
             confidence = confidence,
             needsReview = root.optBoolean("needsReview", confidence == "LOW"),
-            warning = root.optString("warning").trim()
+            warning = root.optString("warning").trim(),
+            structuredMissing = missing,
+            truncated = false
         )
     }
 
@@ -973,18 +989,23 @@ object ShirohaAiClient {
                 val c = clean.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
                 JSONObject(c); c
             }.getOrNull()
-            // ③ 从第一个 { 做花括号配对，取第一个完整 JSON 对象
+            // ③ 从第一个 { 做花括号配对，取第一个完整 JSON 对象；若不闭合，末尾补足缺失的 } 再尝试（只补括号，不臆造字段）
             ?: runCatching {
                 val start = clean.indexOf('{')
                 if (start < 0) return@runCatching null
                 var depth = 0
+                var lastOpen = -1
                 for (i in start until clean.length) {
                     when (clean[i]) {
-                        '{' -> depth++
-                        '}' -> { depth--; if (depth == 0) return@runCatching clean.substring(start, i + 1) }
+                        '{' -> { depth++; lastOpen = i }
+                        '}' -> depth--
                     }
+                    if (depth == 0) return@runCatching clean.substring(start, i + 1)
                 }
-                null
+                if (depth > 0) {
+                    val completed = clean.substring(start) + "}".repeat(depth)
+                    JSONObject(completed); completed
+                } else null
             }.getOrNull()
             // ④ 失败：返回 null，由调用点降级为纯文本展示，不再整体报错
             ?: null
