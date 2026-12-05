@@ -2259,6 +2259,7 @@ private fun typeLabel(question: Question): String = when {
     question.type == QuestionType.CLOZE -> "完形填空"
     question.type == QuestionType.BLANK -> "填空题"
     question.type == QuestionType.SHORT -> "简答题"
+    else -> "单选题"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
