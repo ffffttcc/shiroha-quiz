@@ -63,4 +63,28 @@ class LatexBareWrapTest {
         assertTrue("实际: $f", f.isNotEmpty())
         assertTrue("不应吞掉汉字: $f", f.none { it.contains("受") || it.contains("体") })
     }
+
+    @Test
+    fun `alpha with brace subscript is recognized`() {
+        val f = formulas("\\alpha_{2}受体")
+        assertEquals(listOf("\\alpha_{2}"), f)
+    }
+
+    @Test
+    fun `K without superscript stays LaTeX`() {
+        val f = formulas("K_a")
+        assertTrue("实际: $f", f.any { it.contains("K_a") })
+    }
+
+    @Test
+    fun `mathbb with brace subscript is recognized`() {
+        val f = formulas("\\mathbb{H}_{1}")
+        assertTrue("实际: $f", f.any { it.contains("mathbb") && it.contains("{H") })
+    }
+
+    @Test
+    fun `plain identifier with underscore stays plain`() {
+        val f = formulas("file_name")
+        assertTrue("实际: $f", f.all { it is Segment.Plain })
+    }
 }
