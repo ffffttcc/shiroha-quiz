@@ -2299,6 +2299,9 @@ fun PracticeScreen(
     }
     val practiceQuestions = QuizRepository.activePracticeQuestions()
     val question = QuizRepository.currentPracticeQuestion()
+    // B 型题（共用备选答案）：默认收起选项，避免同组题重复铺开
+    val sharedAnswerRange = remember(question?.id) { sharedAnswerRangeOf(question?.question.orEmpty()) }
+    var sharedOptionsExpanded by remember(question?.id) { mutableStateOf(false) }
     val result = QuizRepository.practiceLastResult
     val isReciteMode = QuizRepository.practiceReciteModeEnabled
     val slashedVersion = QuizRepository.slashedQuestions.joinToString("|") { "${it.bankId}:${it.questionKey}" }
@@ -3518,6 +3521,18 @@ fun PracticeScreen(
                 QuestionType.SINGLE,
                 QuestionType.MULTIPLE,
                 QuestionType.JUDGE -> {
+                    if (sharedAnswerRange != null && !sharedOptionsExpanded) {
+                        GlassCard {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "共用备选答案（第 ${sharedAnswerRange.first}–${sharedAnswerRange.last} 题）",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                TextButton(onClick = { sharedOptionsExpanded = true }) { Text("展开选项") }
+                            }
+                        }
+                    } else {
                     displayOptions.forEach { option ->
                         Box(modifier = Modifier.fillMaxWidth().questionInkLayer(questionInk, "option:${option.originalKey}")) {
                         QuizOptionCard(
@@ -3554,8 +3569,8 @@ fun PracticeScreen(
                         }
                         Spacer(Modifier.height(if (QuizRepository.compactOptionsEnabled) 8.dp else 10.dp))
                     }
+                    }
                 }
-
                 QuestionType.BLANK -> {
                     if (isReciteMode) {
                         NoticeCard("背题模式下直接查看参考答案和解析。")
@@ -4037,4 +4052,14 @@ fun PracticeScreen(
         }
     }
     }
+}
+
+/** 解析「（N-M题共用备选答案）」标记，返回题号区间；无标记返回 null。 */
+private val SHARED_ANSWER_RANGE_REGEX = Regex("[（(]\\s*(\\d+)\\s*[-–~]\\s*(\\d+)\\s*题共用备选答案\\s*[）)]")
+
+private fun sharedAnswerRangeOf(text: String): IntRange? {
+    val match = SHARED_ANSWER_RANGE_REGEX.find(text) ?: return null
+    val start = match.groupValues[1].toIntOrNull() ?: return null
+    val end = match.groupValues[2].toIntOrNull() ?: return null
+    return if (start <= end) start..end else end..start
 }
