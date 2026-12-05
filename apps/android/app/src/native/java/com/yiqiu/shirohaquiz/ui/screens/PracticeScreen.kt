@@ -197,7 +197,7 @@ fun PracticeQuickEditScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StatusChip("第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${question.number.ifBlank { "-" }} 题")
-                StatusChip(typeLabel(question.type))
+                StatusChip(typeLabel(question))
                 StatusChip("保留题型")
             }
             Spacer(Modifier.height(14.dp))
@@ -2251,13 +2251,14 @@ private fun compactTypeLabel(type: QuestionType): String = when (type) {
     QuestionType.SHORT -> "简答"
 }
 
-private fun typeLabel(type: QuestionType): String = when (type) {
-    QuestionType.SINGLE -> "单选题"
-    QuestionType.MULTIPLE -> "多选题"
-    QuestionType.JUDGE -> "判断题"
-    QuestionType.CLOZE -> "完形填空"
-    QuestionType.BLANK -> "填空题"
-    QuestionType.SHORT -> "简答题"
+private fun typeLabel(question: Question): String = when {
+    question.type == QuestionType.SINGLE && SHARED_ANSWER_RANGE_REGEX.find(question.question) != null -> "共用备选答案"
+    question.type == QuestionType.SINGLE -> "单选题"
+    question.type == QuestionType.MULTIPLE -> "多选题"
+    question.type == QuestionType.JUDGE -> "判断题"
+    question.type == QuestionType.CLOZE -> "完形填空"
+    question.type == QuestionType.BLANK -> "填空题"
+    question.type == QuestionType.SHORT -> "简答题"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -3456,7 +3457,7 @@ fun PracticeScreen(
                         if (isBatchPractice) "第 $batchGroupNumber 组 · ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex - batchGroupStart + 1} / $batchGroupTotal 题" else "第 ${if (question.type == QuestionType.JUDGE) "判断" else ""}${QuizRepository.practiceIndex + 1} / ${practiceQuestions.size} 题",
                         selected = true
                     )
-                    CompactPracticeChip(typeLabel(question.type))
+                    CompactPracticeChip(typeLabel(question))
                     if (isReciteMode) CompactPracticeChip("背题模式", selected = true)
                     if (isBatchSubmitted && batchReviewWrongOnly) CompactPracticeChip("只看错题", selected = true)
                 }
@@ -3485,7 +3486,7 @@ fun PracticeScreen(
                 modifier = (if (QuizRepository.screenReaderAssistEnabled) {
                     Modifier.semantics {
                         liveRegion = LiveRegionMode.Polite
-                        contentDescription = "$questionProgressText，${typeLabel(question.type)}。$questionRawText"
+                        contentDescription = "$questionProgressText，${typeLabel(question)}。$questionRawText"
                     }
                 } else {
                     Modifier
