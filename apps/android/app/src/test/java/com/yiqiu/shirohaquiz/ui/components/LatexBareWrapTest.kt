@@ -73,13 +73,13 @@ class LatexBareWrapTest {
     @Test
     fun `K without superscript stays LaTeX`() {
         val f = formulas("K_a")
-        assertTrue("实际: $f", f.any { it.contains("K_a") })
+        assertEquals(listOf("K_a"), f)
     }
 
     @Test
     fun `mathbb with brace subscript is recognized`() {
         val f = formulas("\\mathbb{H}_{1}")
-        assertTrue("实际: $f", f.any { it.contains("mathbb") && it.contains("{H") })
+        assertEquals(listOf("\\mathbb{H}_{1}"), f)
     }
 
     @Test
