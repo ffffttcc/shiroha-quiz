@@ -783,7 +783,7 @@ fun BankReviewScreen(
                     question = question,
                     currentAnalysis = question.analysis,
                     onApplyAnalysis = { value ->
-                        editableQuestions[safeIndex] = question.copy(analysis = value)
+                        editableQuestions[safeIndex] = question.copy(personalAnalysis = value)
                     },
                     bankId = bankId,
                     onSavePersonalAnalysis = { _, bid ->
@@ -791,7 +791,7 @@ fun BankReviewScreen(
                         QuizRepository.updateQuestion(
                             context,
                             bid,
-                            latest.copy(personalAnalysis = latest.analysis)
+                            latest
                         )
                     }
                 )

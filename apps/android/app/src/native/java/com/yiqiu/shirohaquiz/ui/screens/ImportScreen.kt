@@ -3984,7 +3984,7 @@ private fun ReviewQuestionEditorContent(
                 question = question,
                 currentAnalysis = question.analysis,
                 onApplyAnalysis = { value ->
-                    onQuestionChange(question.copy(analysis = value))
+                    onQuestionChange(question.copy(personalAnalysis = value))
                 }
             )
         }
