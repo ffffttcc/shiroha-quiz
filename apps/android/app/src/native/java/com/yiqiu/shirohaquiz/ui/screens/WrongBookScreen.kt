@@ -792,7 +792,7 @@ private fun WrongQuestionPreview(entry: WrongQuestionEntry) {
     GlassCard {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusChip(displayWrongStatus(entry.status), selected = entry.status != WrongStatus.MASTERED.label)
-            StatusChip(typeLabel(entry.question.type))
+            StatusChip(questionTypeLabel(entry.question))
             StatusChip(entry.bankName)
         }
         Spacer(Modifier.height(12.dp))

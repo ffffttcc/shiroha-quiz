@@ -858,7 +858,7 @@ private fun ActiveExamPanel(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                StatusChip(typeLabel(questionType))
+                StatusChip(questionTypeLabel(examQuestion))
             }
             Box(
                 modifier = Modifier.weight(1f),

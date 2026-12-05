@@ -3214,7 +3214,7 @@ private fun NativeImportPreview(
             val optionText = question.options.joinToString("  ") { "${it.key}. ${it.text}" }
 
             Text(
-                text = "${question.number}. ${typeLabel(question.type)}",
+                text = "${question.number}. ${questionTypeLabel(question)}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold
@@ -3449,7 +3449,7 @@ private fun NativeQuestionReviewScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = buildString {
-                            append(typeLabel(question.type))
+                            append(questionTypeLabel(question))
                             append(" · 答案：")
                             append(answerDisplayText(question))
                             if (activeFilter != ReviewFilter.ALL) {
@@ -3561,7 +3561,7 @@ private fun ReviewQuestionEditScreen(
         ShirohaHeader(
             kicker = "Edit",
             title = "编辑题目",
-            subtitle = "第 ${questionIndex + 1} / $totalCount 题 · ${typeLabel(question.type)} · 答案：${answerDisplayText(question)}"
+            subtitle = "第 ${questionIndex + 1} / $totalCount 题 · ${questionTypeLabel(question)} · 答案：${answerDisplayText(question)}"
         )
 
         GlassCard {
@@ -4215,7 +4215,7 @@ private fun importWarningSummaryText(warning: ImportWarning, questions: List<Que
             append(question.number.ifBlank { warning.questionNumber ?: "-" })
             append(" 题")
             append(" · ")
-            append(typeLabel(question.type))
+            append(questionTypeLabel(question))
             val category = question.category.trim()
             if (category.isNotBlank()) {
                 append(" · ")
@@ -4729,7 +4729,7 @@ private fun ReviewFilteredJumpList(
                             .shirohaNoRippleClickable { onIndexChange(index) }
                     ) {
                         Text(
-                            text = "第 ${index + 1} 题 · ${typeLabel(question.type)} · 答案：${answerDisplayText(question)}",
+                            text = "第 ${index + 1} 题 · ${questionTypeLabel(question)} · 答案：${answerDisplayText(question)}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary

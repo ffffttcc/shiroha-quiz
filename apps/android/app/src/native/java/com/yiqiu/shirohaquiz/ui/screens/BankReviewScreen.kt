@@ -391,7 +391,7 @@ fun BankReviewScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = buildString {
-                                append(typeLabel(question.type))
+                                append(questionTypeLabel(question))
                                 append(" · 答案：")
                                 append(answerDisplayText(question))
                                 if (filter != BankReviewFilter.ALL || searchText.isNotBlank()) {
@@ -951,7 +951,7 @@ private fun ReviewFilteredJumpList(
             ) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(
-                        text = "第 ${index + 1} 题 · ${typeLabel(question.type)} · 答案：${answerDisplayText(question)}",
+                        text = "第 ${index + 1} 题 · ${questionTypeLabel(question)} · 答案：${answerDisplayText(question)}",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary

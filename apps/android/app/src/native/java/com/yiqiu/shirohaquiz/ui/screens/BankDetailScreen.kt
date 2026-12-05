@@ -387,7 +387,7 @@ private fun QuestionPreviewBlock(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        StatusChip(typeLabel(question.type))
+        StatusChip(questionTypeLabel(question))
         if (editable) {
             Spacer(Modifier.weight(1f))
             ActionPillButton(
@@ -493,7 +493,7 @@ private fun QuestionEditDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "题型：${typeLabel(question.type)}",
+                    text = "题型：${questionTypeLabel(question)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

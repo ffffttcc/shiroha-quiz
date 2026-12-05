@@ -323,7 +323,7 @@ private fun FavoriteQuestionPreview(entry: FavoriteQuestionEntry) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatusChip(typeLabel(entry.question.type))
+                StatusChip(questionTypeLabel(entry.question))
                 StatusChip(entry.bankName)
                 StatusChip("收藏 ${formatTimestamp(entry.favoritedAt)}")
             }
