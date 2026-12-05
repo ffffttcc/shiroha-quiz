@@ -3048,6 +3048,7 @@ fun PracticeScreen(
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
                         ShirohaAiClient.analyzeSingleQuestion(
+                            context = context,
                             apiBaseUrl = QuizRepository.aiApiBaseUrl,
                             apiKey = QuizRepository.aiApiKey,
                             modelName = QuizRepository.aiModelName,
@@ -3144,6 +3145,7 @@ fun PracticeScreen(
                         val aiResult = runCatching {
                             withContext(Dispatchers.IO) {
                                 ShirohaAiClient.analyzeSingleQuestion(
+                                    context = context,
                                     apiBaseUrl = QuizRepository.aiApiBaseUrl,
                                     apiKey = QuizRepository.aiApiKey,
                                     modelName = QuizRepository.aiModelName,
@@ -3230,6 +3232,7 @@ fun PracticeScreen(
                     val result = runCatching {
                         withContext(Dispatchers.IO) {
                             ShirohaAiClient.analyzeSingleQuestion(
+                                context = context,
                                 apiBaseUrl = QuizRepository.aiApiBaseUrl,
                                 apiKey = QuizRepository.aiApiKey,
                                 modelName = QuizRepository.aiModelName,

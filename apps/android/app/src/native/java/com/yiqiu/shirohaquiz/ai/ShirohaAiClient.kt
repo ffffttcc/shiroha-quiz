@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
+import android.content.Context
 import java.net.UnknownHostException
 import java.util.LinkedHashSet
 import okhttp3.MediaType.Companion.toMediaType
@@ -180,6 +181,7 @@ object ShirohaAiClient {
     }
 
     fun analyzeSingleQuestion(
+        context: Context,
         apiBaseUrl: String,
         apiKey: String,
         modelName: String,
@@ -213,6 +215,7 @@ object ShirohaAiClient {
         // 临时诊断：把原始 AI 响应与解析元数据落盘，供取证（失败不影响主流程，文件不含 API Key）
         try {
             writeAiDiagnosis(
+                context = context,
                 finishReason = finishReason.firstOrNull(),
                 maxTokens = 3500,
                 rawLen = content.length,
@@ -226,14 +229,14 @@ object ShirohaAiClient {
     }
 
     private fun writeAiDiagnosis(
+        context: Context,
         finishReason: String?,
         maxTokens: Int,
         rawLen: Int,
         extractStep: Int?,
         rawText: String
     ) {
-        val ctx = com.yiqiu.shirohaquiz.state.QuizRepository.appContext ?: return
-        val dir = ctx.getExternalFilesDir(null) ?: return
+        val dir = context.getExternalFilesDir(null) ?: return
         val file = File(dir, "ai-last-response.txt")
         val sb = StringBuilder()
         sb.append("finish_reason=").append(finishReason ?: "null").append('\n')
@@ -571,7 +574,7 @@ object ShirohaAiClient {
             val content = message?.optString("content").orEmpty()
             finishReasonOut?.add(
                 first.optString("finish_reason").takeIf { it.isNotBlank() }
-                    ?: message?.optString("finish_reason").takeIf { it.isNotBlank() }
+                    ?: message?.optString("finish_reason")?.takeIf { it.isNotBlank() }
             )
             if (content.isBlank()) {
                 throw IllegalStateException("AI 接口返回内容为空，请检查模型是否支持 chat/completions。")
