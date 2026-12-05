@@ -210,7 +210,7 @@ private fun AiAnalysisSuggestionCard(
             Row(modifier = Modifier.fillMaxWidth()) {
                 ActionPillButton(
                     icon = Icons.Rounded.CheckCircle,
-                    text = "采纳到解析并存个人补解析",
+                    text = "保存为个人补解析",
                     primary = true,
                     modifier = Modifier
                         .fillMaxWidth()
