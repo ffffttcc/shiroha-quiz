@@ -87,4 +87,10 @@ class LatexBareWrapTest {
         val f = formulas("file_name")
         assertTrue("实际: $f", f.all { it is Segment.Plain })
     }
+
+    @Test
+    fun `two-char subscript Ca with plus is recognized as LaTeX`() {
+        val f = formulas("Ca_{2+}")
+        assertEquals(listOf("Ca_{2+}"), f)
+    }
 }
