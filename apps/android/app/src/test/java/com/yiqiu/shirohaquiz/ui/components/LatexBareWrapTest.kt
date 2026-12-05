@@ -85,7 +85,7 @@ class LatexBareWrapTest {
     @Test
     fun `plain identifier with underscore stays plain`() {
         val f = formulas("file_name")
-        assertTrue("实际: $f", f.all { it is Segment.Plain })
+        assertTrue(f.isEmpty())
     }
 
     @Test
