@@ -1570,7 +1570,7 @@ private var appContext: Context? = null
         }
         // 按题型稳定排序：SINGLE→MULTIPLE→JUDGE/CLOZE/BLANK→SHORT
         // sortedBy 是稳定排序，同类型内部保持原有相对顺序（题号/抽取顺序不变）
-        val sortedSelectedItems = sortByTypeRank(selectedItems) { it.question.type }
+        val sortedSelectedItems = sortByTypeRank(selectedItems) { it.question }
         practiceQuestions = sortedSelectedItems.map { it.question }
         practiceQuestionSessionKeys = buildPracticeSessionKeys(sortedSelectedItems)
         practiceSourceLabel = sourceLabel.ifBlank { currentPracticeScopeLabel() }
@@ -5844,7 +5844,7 @@ private var appContext: Context? = null
         if (!isBatchPractice && practiceQuestions.size == practiceQuestionSessionKeys.size) {
             val restoreKey = practiceQuestionSessionKeys.getOrNull(practiceIndex)
             val pairs = practiceQuestions.zip(practiceQuestionSessionKeys)
-                .sortedBy { QUESTION_TYPE_RANK[it.first.type] ?: 9 }
+                .sortedBy { typeRankOf(it.first) }
             val sortedKeys = pairs.map { it.second }
             if (sortedKeys != practiceQuestionSessionKeys) {
                 practiceQuestions = pairs.map { it.first }.toMutableList()
@@ -6052,15 +6052,25 @@ private var appContext: Context? = null
      */
     internal val QUESTION_TYPE_RANK: Map<QuestionType, Int> = mapOf(
         QuestionType.SINGLE to 0,
-        QuestionType.MULTIPLE to 1,
-        QuestionType.JUDGE to 2,
-        QuestionType.CLOZE to 2,
-        QuestionType.BLANK to 2,
-        QuestionType.SHORT to 3
+        QuestionType.MULTIPLE to 20,
+        QuestionType.JUDGE to 30,
+        QuestionType.CLOZE to 30,
+        QuestionType.BLANK to 30,
+        QuestionType.SHORT to 40
     )
 
-    private fun <T> sortByTypeRank(items: List<T>, typeOf: (T) -> QuestionType): List<T> =
-        items.sortedBy { QUESTION_TYPE_RANK[typeOf(it)] ?: 9 }
+    /** 「(N-M题共用备选答案)」B 型题题干标记，特征与 PracticeScreen.SHARED_ANSWER_RANGE_REGEX 一致（此处只读，不改该文件）。 */
+    private val B_TYPE_SHARED_ANSWER_REGEX = Regex("[（(]\\s*(\\d+)\\s*[-–~]\\s*(\\d+)\\s*题共用备选答案\\s*[）)]")
+
+    /** B 型题排序优先级：落在 SINGLE(0) 与 MULTIPLE(20) 之间，带间隔编号便于后续插入题型。 */
+    private const val B_TYPE_SHARED_ANSWER_RANK = 10
+
+    private fun typeRankOf(q: Question): Int =
+        if (q.type == QuestionType.SINGLE && B_TYPE_SHARED_ANSWER_REGEX.find(q.question) != null) B_TYPE_SHARED_ANSWER_RANK
+        else QUESTION_TYPE_RANK[q.type] ?: 9
+
+    private fun <T> sortByTypeRank(items: List<T>, questionOf: (T) -> Question): List<T> =
+        items.sortedBy { typeRankOf(questionOf(it)) }
 
     fun practiceAnsweredCount(): Int = practiceSessionResults.size
 
