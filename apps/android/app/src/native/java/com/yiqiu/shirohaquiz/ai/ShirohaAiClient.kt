@@ -618,7 +618,7 @@ object ShirohaAiClient {
     }
 
     private fun parseReviewSuggestions(content: String): List<AiReviewSuggestion> {
-        val root = JSONObject(extractJsonObject(content))
+        val root = extractJsonObjectOrNull(content)?.let { JSONObject(it) } ?: return emptyList()
         val items = root.optJSONArray("items") ?: JSONArray()
         return (0 until items.length()).mapNotNull { index ->
             val item = items.optJSONObject(index) ?: return@mapNotNull null
@@ -675,7 +675,7 @@ object ShirohaAiClient {
     }
 
     private fun parseAnalysisSuggestions(content: String): List<AiAnalysisSuggestion> {
-        val root = JSONObject(extractJsonObject(content))
+        val root = extractJsonObjectOrNull(content)?.let { JSONObject(it) } ?: return emptyList()
         val items = root.optJSONArray("items") ?: JSONArray()
         return (0 until items.length()).mapNotNull { index ->
             val item = items.optJSONObject(index) ?: return@mapNotNull null
@@ -689,7 +689,15 @@ object ShirohaAiClient {
     }
 
     private fun parseSingleQuestionAnalysis(content: String, fallbackQuestionId: String): AiSingleQuestionAnalysis {
-        val root = JSONObject(extractJsonObject(content))
+        val root = extractJsonObjectOrNull(content)?.let { JSONObject(it) } ?: return AiSingleQuestionAnalysis(
+            questionId = fallbackQuestionId,
+            suggestedAnswer = "无法判断",
+            matchesLocalAnswer = null,
+            analysis = content.trim().ifBlank { "AI 未返回有效解析。" } + "\n（结构化字段缺失，仅正文可用）",
+            confidence = "LOW",
+            needsReview = true,
+            warning = "AI 返回非 JSON，仅正文可用"
+        )
         val answerJson = root.optJSONArray("suggestedAnswer")
         val suggestedAnswer = if (answerJson != null) {
             (0 until answerJson.length())
@@ -717,7 +725,13 @@ object ShirohaAiClient {
         content: String,
         fallbackAnalysis: String
     ): AiSingleQuestionFollowUpResult {
-        val root = JSONObject(extractJsonObject(content))
+        val root = extractJsonObjectOrNull(content)?.let { JSONObject(it) } ?: return AiSingleQuestionFollowUpResult(
+            reply = content.trim().ifBlank { "AI 未返回有效追问回复。" } + "\n（结构化字段缺失，仅正文可用）",
+            revisedAnalysis = fallbackAnalysis.trim(),
+            confidence = "LOW",
+            needsReview = true,
+            warning = "AI 返回非 JSON，仅正文可用"
+        )
         val confidence = root.optString("confidence", "MEDIUM").trim().uppercase().let { value ->
             if (value in setOf("HIGH", "MEDIUM", "LOW")) value else "MEDIUM"
         }
@@ -731,7 +745,13 @@ object ShirohaAiClient {
     }
 
     private fun parseRefactorResult(content: String): AiRefactorResult {
-        val root = JSONObject(extractJsonObject(content))
+        val root = extractJsonObjectOrNull(content)?.let { JSONObject(it) } ?: return AiRefactorResult(
+            mode = "clean_text",
+            cleanedText = null,
+            cleanedAnswerText = null,
+            questions = emptyList(),
+            notes = listOf("AI 返回非 JSON，仅正文可用")
+        )
         val questionsJson = root.optJSONArray("questions") ?: root.optJSONArray("items") ?: JSONArray()
         val notesJson = root.optJSONArray("notes") ?: JSONArray()
         val notes = (0 until notesJson.length())
@@ -944,18 +964,30 @@ object ShirohaAiClient {
         return clean.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
     }
 
-    private fun extractJsonObject(content: String): String {
+    private fun extractJsonObjectOrNull(content: String): String? {
         val clean = content.trim()
-            .removePrefix("```json")
-            .removePrefix("```")
-            .removeSuffix("```")
-            .trim()
-        val start = clean.indexOf('{')
-        val end = clean.lastIndexOf('}')
-        if (start < 0 || end <= start) {
-            throw IllegalStateException("AI 返回内容不是有效 JSON。")
-        }
-        return clean.substring(start, end + 1)
+        // ① 原文直接可解析
+        return runCatching { JSONObject(clean); clean }.getOrNull()
+            // ② 去掉 ```json / ``` 围栏再解析
+            ?: runCatching {
+                val c = clean.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+                JSONObject(c); c
+            }.getOrNull()
+            // ③ 从第一个 { 做花括号配对，取第一个完整 JSON 对象
+            ?: runCatching {
+                val start = clean.indexOf('{')
+                if (start < 0) return@runCatching null
+                var depth = 0
+                for (i in start until clean.length) {
+                    when (clean[i]) {
+                        '{' -> depth++
+                        '}' -> { depth--; if (depth == 0) return@runCatching clean.substring(start, i + 1) }
+                    }
+                }
+                null
+            }.getOrNull()
+            // ④ 失败：返回 null，由调用点降级为纯文本展示，不再整体报错
+            ?: null
     }
 
     private fun reviewOutputContract(): JSONObject {
