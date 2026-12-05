@@ -8,6 +8,7 @@ import com.yiqiu.shirohaquiz.importer.parser.AnswerTokenParser
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -16,6 +17,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
 private const val DEFAULT_AI_TIMEOUT_SECONDS = 120
+
+/** 临时诊断：最近一次 extractJsonObjectOrNull 命中哪一级（1/2/3，null=全部失败）。 */
+private var lastExtractStep: Int? = null
 
 private fun renderSingleQuestionPrompt(
     systemPrompt: String,
@@ -206,7 +210,38 @@ object ShirohaAiClient {
             maxTokens = 3500,
             finishReasonOut = finishReason
         )
+        // 临时诊断：把原始 AI 响应与解析元数据落盘，供取证（失败不影响主流程，文件不含 API Key）
+        try {
+            writeAiDiagnosis(
+                finishReason = finishReason.firstOrNull(),
+                maxTokens = 3500,
+                rawLen = content.length,
+                extractStep = lastExtractStep,
+                rawText = content
+            )
+        } catch (e: Exception) {
+            // 诊断写入失败不影响主流程
+        }
         return parseSingleQuestionAnalysis(content, question.id, finishReason.firstOrNull())
+    }
+
+    private fun writeAiDiagnosis(
+        finishReason: String?,
+        maxTokens: Int,
+        rawLen: Int,
+        extractStep: Int?,
+        rawText: String
+    ) {
+        val ctx = com.yiqiu.shirohaquiz.state.QuizRepository.appContext ?: return
+        val dir = ctx.getExternalFilesDir(null) ?: return
+        val file = File(dir, "ai-last-response.txt")
+        val sb = StringBuilder()
+        sb.append("finish_reason=").append(finishReason ?: "null").append('\n')
+        sb.append("maxTokens=").append(maxTokens).append('\n')
+        sb.append("raw_len=").append(rawLen).append('\n')
+        sb.append("extract_step=").append(extractStep ?: "null").append('\n')
+        sb.append(rawText.take(4000))
+        file.writeText(sb.toString())
     }
 
     fun followUpSingleQuestion(
@@ -983,16 +1018,21 @@ object ShirohaAiClient {
     private fun extractJsonObjectOrNull(content: String): String? {
         val clean = content.trim()
         // ① 原文直接可解析
-        return runCatching { JSONObject(clean); clean }.getOrNull()
+        return runCatching {
+            JSONObject(clean); lastExtractStep = 1; clean
+        }.getOrNull()
             // ② 去掉 ```json / ``` 围栏再解析
             ?: runCatching {
                 val c = clean.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-                JSONObject(c); c
+                JSONObject(c); lastExtractStep = 2; c
             }.getOrNull()
             // ③ 从第一个 { 做花括号配对，取第一个完整 JSON 对象；若不闭合，末尾补足缺失的 } 再尝试（只补括号，不臆造字段）
             ?: runCatching {
                 val start = clean.indexOf('{')
-                if (start < 0) return@runCatching null
+                if (start < 0) {
+                    lastExtractStep = null
+                    return@runCatching null
+                }
                 var depth = 0
                 var lastOpen = -1
                 for (i in start until clean.length) {
@@ -1000,15 +1040,21 @@ object ShirohaAiClient {
                         '{' -> { depth++; lastOpen = i }
                         '}' -> depth--
                     }
-                    if (depth == 0) return@runCatching clean.substring(start, i + 1)
+                    if (depth == 0) {
+                        lastExtractStep = 3
+                        return@runCatching clean.substring(start, i + 1)
+                    }
                 }
                 if (depth > 0) {
                     val completed = clean.substring(start) + "}".repeat(depth)
-                    JSONObject(completed); completed
-                } else null
+                    JSONObject(completed); lastExtractStep = 3; completed
+                } else {
+                    lastExtractStep = null
+                    null
+                }
             }.getOrNull()
             // ④ 失败：返回 null，由调用点降级为纯文本展示，不再整体报错
-            ?: null
+            ?: runCatching { lastExtractStep = null; null }.getOrNull()
     }
 
     private fun reviewOutputContract(): JSONObject {
